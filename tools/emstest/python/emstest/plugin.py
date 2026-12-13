@@ -8,6 +8,9 @@ Fixtures:
 - ``steuerbox``: a :class:`~emstest.Steuerbox` connected to the HEMS named by
   ``--emstest-hems``; the test is skipped, with the reason, without one.
 - ``make_steuerbox``: a factory for boxes; all are closed after the test.
+- ``evcc``: evcc from its pinned image, reading a household and connected to
+  its own box (``evcc.box``); skipped unless ``EMSTEST_PEERS`` names ``evcc``
+  and a container runtime is running.
 
 Point a HEMS at the household once with ``--emstest-port 1502`` (every
 household then listens there) and trust the box's SKI, which the report
@@ -134,3 +137,26 @@ def steuerbox(
     if not hems:
         pytest.skip("no HEMS to dial: pass --emstest-hems HOST:PORT (and --emstest-hems-ski)")
     return make_steuerbox().connect(hems)
+
+
+@pytest.fixture
+def evcc() -> Iterator[Any]:
+    """evcc from its pinned image on a household of its own, ``evcc.box`` connected."""
+    import os
+
+    from .errors import PeerUnavailable
+    from .peers import Evcc, container_house
+
+    if "evcc" not in os.environ.get("EMSTEST_PEERS", "").split(","):
+        pytest.skip("set EMSTEST_PEERS=evcc to run evcc from its container image")
+    try:
+        house = container_house(sun_kw=3, load_kw=1)
+    except PeerUnavailable as error:
+        pytest.skip(str(error))
+    with house:
+        try:
+            peer = Evcc(house)
+        except PeerUnavailable as error:
+            pytest.skip(str(error))
+        with peer:
+            yield peer

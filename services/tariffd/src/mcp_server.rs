@@ -210,7 +210,7 @@ impl Handler {
     /// Which sources the cache is currently answering from.
     #[tool(
         meta = ems_service::mcp::read(),
-        description = "Which of the five published sources the cached prices actually came \
+        description = "Which of the four published sources the cached prices actually came \
                        from, and how many quarter hours each contributed. The sources are \
                        reconciled under a written trust order, so a slot has one price and \
                        one provenance.",
@@ -288,7 +288,7 @@ impl ServerHandler for Handler {
         .with_instructions(
             "# tariffd — day-ahead prices for a German household\n\
              \n\
-             Five published sources fetched, reconciled under a written trust order and \
+             Four published sources fetched, reconciled under a written trust order and \
              cached two days each way. Every price is **net wholesale** ct/kWh as an exact \
              decimal string.\n\
              \n\

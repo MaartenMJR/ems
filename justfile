@@ -189,6 +189,17 @@ emstest-ems:
     . .venv/bin/activate
     EMSTEST_HEMSD="$PWD/../../target/debug/hemsd" pytest -q -rs tests/test_against_ems.py
 
+# evcc, pinned by digest, in a container against the simulated household and
+# Steuerbox. Rewrites its table on the interop page; `check` compares instead.
+# 🐍 emstest against evcc
+emstest-evcc mode="write":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -n "${CI:-}" ] || just emstest
+    cd tools/emstest
+    [ -z "${CI:-}" ] && . .venv/bin/activate
+    python -m emstest interop evcc --{{ mode }} ../../site/content/docs/interop.md ../../site/content/docs/interop.de.md
+
 # Validate the household configuration before connecting to devices.
 check-box config="services/hemsd/hemsd.example.toml":
     cargo run -p hemsd -- run --check --config {{ config }}
@@ -402,6 +413,7 @@ site-wasm:
 
 # Build and check the static site, including the household and industrial simulations.
 site-build: site-wasm
+    python3 xtask/llms_txt.py
     zola --root site check --skip-external-links
     zola --root site build
     python3 xtask/check_site.py

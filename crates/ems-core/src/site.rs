@@ -42,7 +42,7 @@ pub struct GridConnection {
     /// what lets a household find *its own row* in that publication — and
     /// nothing more than that: the publication carries no timestamps, so it
     /// cannot say when a reduction will come, and the planner does not try to
-    /// anticipate one (D129). What this household actually saw is its own
+    /// anticipate one. What this household actually saw is its own
     /// `[A1 7.2]` record, which `ems_grid::stress` reads.
     ///
     /// Unread today, with `malo`, `melo` and `dso_code`: they are the

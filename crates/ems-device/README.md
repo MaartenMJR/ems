@@ -1,6 +1,6 @@
 # ems-device
 
-Translate a power request into a command a device can execute within the guard’s envelope. The crate operates on typed assets and commands. Protocol drivers handle the wire format.
+Translate a power request into a command a device can execute within the guard’s envelope. The crate works on typed assets and commands and does no I/O; protocol drivers ([`ems-drv`](https://docs.rs/ems-drv)) handle the wire format.
 
 | Asset | Translation |
 |---|---|
@@ -20,6 +20,6 @@ $ cargo add ems-device
 API reference on [docs.rs](https://docs.rs/ems-device); the design is explained in
 [Devices and drivers](https://hupe1980.github.io/ems/docs/devices/).
 
-## License
+## Licence
 
 MIT OR Apache-2.0

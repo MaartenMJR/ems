@@ -1,31 +1,34 @@
 +++
 title = "Testing with emstest"
-description = "Test any home energy manager from Python: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox over EEBUS LPC, with pytest fixtures."
+description = "emstest tests any home energy manager from pytest: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox sending EEBUS LPC limits."
 weight = 13
 
 [extra]
 group = "Integration and operations"
 +++
 
-`emstest` tests a home energy manager from pytest: ems's own `hemsd`, or any
-other. It puts on the wire the household the HEMS manages: a PV inverter, a
-battery and the grid connection meter, all SunSpec over Modbus TCP. Above it
-sits the network operator's control box, which sends § 14a power limits over
-EEBUS LPC. The test changes the sun and the load, writes a limit, and asserts
-on what the household did.
+`emstest` is a Python test kit for home energy management systems (HEMS):
+ems's own `hemsd`, or any other. It simulates the household a HEMS manages —
+a PV inverter, a battery and the grid connection meter, all SunSpec over
+Modbus TCP — and the network operator's control box (Steuerbox), which sends
+§ 14a EnWG power limits over EEBUS LPC (Limitation of Power Consumption). A
+test sets the sun and the load, writes a limit, and asserts on what the
+household did.
 
 ```console
 pip install emstest
 ```
 
-No runtime dependencies. One abi3 wheel per platform for Python 3.11 and
-later. `AssertionError` means the HEMS is wrong, `ValueError` that the test is,
-`OSError` that the machine is (a port already taken, for example).
+The package has no runtime dependencies and ships one abi3 wheel per
+platform for Python 3.11 and later. Its errors say who is at fault:
+`AssertionError` (and its subclass `HemsError`) means the HEMS is wrong,
+`ValueError` that the test is, and `OSError` that the machine is, for example
+a port already taken.
 
 The devices and the box are built on ems's crates: the SunSpec register images
 the virtual house serves, `ems-sim`'s battery and inverter physics, and
 `eebus`'s Energy Guard over SHIP with mutual TLS. They speak only public
-protocols.
+protocols, so any HEMS that implements them can be tested.
 
 ## A first test
 
@@ -37,8 +40,9 @@ def test_the_battery_takes_the_surplus(house):   # started, and stopped after
     assert house.reading.battery_kw > 4
 ```
 
-`pytest` runs it without configuration. The household listens on a free
-loopback port:
+`pytest` runs it without configuration: the `house` fixture starts a
+household on a free loopback port and stops it after the test. Its Modbus
+units are:
 
 | Unit | Device | SunSpec models |
 |---|---|---|
@@ -48,11 +52,13 @@ loopback port:
 
 Without a setpoint, the battery manages itself like a hybrid inverter: it
 stores the surplus and covers the deficit. A model 704 setpoint takes over and
-reverts after 30 seconds unless it is renewed. A model 123 ceiling holds the
-roof down. `house.writes` records every write the HEMS made, with the model,
+lapses after 30 seconds unless it is renewed. A model 123 ceiling caps the PV
+output. `house.writes` records every write the HEMS made, with the model,
 the point and the answer.
 
-## Hold a HEMS to a limit
+## Test a § 14a limit
+
+The `steuerbox` fixture connects a control box to the HEMS named by `--emstest-hems`, and skips the test when none is named.
 
 ```python
 def test_a_limit_is_held(house, steuerbox):   # steuerbox: connected to the HEMS
@@ -66,12 +72,14 @@ def test_a_limit_is_held(house, steuerbox):   # steuerbox: connected to the HEMS
 pytest --emstest-port 1502 --emstest-hems 192.0.2.10:4712 --emstest-hems-ski "1A2B 3C4D …"
 ```
 
-Set up the HEMS once: read Modbus TCP from port 1502, units 1 to 3, and trust
-the box's SKI. `emstest ski` prints it, and so does the pytest header of a run
-that names a HEMS. The identity is kept in `~/.emstest/steuerbox.pem`, or in
-`$EMSTEST_IDENTITY`, so the SKI stays the same between runs.
+Configure the HEMS once: read Modbus TCP from port 1502, units 1 to 3, and
+trust the box's SKI (the subject key identifier of its certificate, which
+EEBUS uses as the device identity). `emstest ski` prints it, and so does the
+pytest header of a run that names a HEMS. The identity is kept in
+`~/.emstest/steuerbox.pem`, or at `$EMSTEST_IDENTITY`, so the SKI stays the
+same between runs.
 
-A failure shows its evidence. For a bound broken while it had to hold, that is
+A failure shows its evidence. When a bound breaks while it had to hold, that is
 the readings around the moment it broke:
 
 ```text
@@ -87,39 +95,43 @@ HemsError: grid import ≤ 4.20 kW was reached at 10:09:08 but broken during the
     (the HEMS wrote nothing)
 ```
 
-LPC lets an Energy Guard write at most once every five minutes (implementation
-guide §2.10), a minute later after each refusal (§2.5); `eebus` decides both. A
-`limit()` held past its timeout raises a `ValueError` that says when it goes out
-and why; the box keeps it and writes it then. `steuerbox.next_write_in()` gives
-the seconds until the limit last required goes out.
+### Write timing
 
-The box writes the failsafe values only after the HEMS has acknowledged a limit
-(implementation guide §2.11), so `failsafe()` before `limit()` or `clear()`
-raises a `ValueError`. It returns once both values are in force on the HEMS.
+LPC lets an Energy Guard, the role the control box plays, write each data
+point at most once every five minutes (implementation guide §2.10), and each
+refusal adds a minute to the retry delay (§2.5); `eebus` enforces both. When the next
+permitted write is later than a `limit()` or `failsafe()` call's `timeout`, the
+call raises a `ValueError` that says when the write goes out and why; the box
+keeps the value and writes it then. `steuerbox.next_write_in()` gives the seconds until the most recently
+requested limit goes out.
 
-## The box
+The failsafe values follow an acknowledged limit (implementation guide §2.11):
+without one, the box first writes the limit it holds. `failsafe()` returns once
+both values are in force on the HEMS, at once if the HEMS holds them already.
+
+## The Steuerbox API
 
 ```python
 box = et.Steuerbox(trust="<HEMS SKI>")
 box.connect("192.0.2.10:4712")       # or box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)        # Acknowledgement(active=True, kw=4.2, …)
 box.clear()                          # deactivates the limit
-box.failsafe(4.2, duration=7200)     # failsafe values (2–24 h), after a limit
+box.failsafe(4.2, duration=7200)     # failsafe values (2–24 h)
 box.silence()                        # heartbeats stop, the connection drops
 box.silence(close=False)             # the connection stays open, and silent
 box.events                           # what the box saw, with times
 ```
 
-The box trusts only the SKI it is given. `accept_first=True` takes the first
-peer instead, and is allowed only on loopback.
+The box trusts only the SKI it is given. `accept_first=True` trusts the first
+peer instead and is allowed only on loopback.
 
 ## The clock
 
 `clock="wall"` runs in real time, or faster with `speed`. `clock="manual"`
-moves only when the test calls `wait()`, and a day then takes seconds. It suits
-a HEMS written in Python and stepped by the test.
+moves only when the test calls `wait()`, so a simulated day takes seconds. It
+suits a HEMS written in Python and stepped by the test.
 
-## Options
+## pytest options
 
 | Option | ini key | Default |
 |---|---|---|
@@ -130,10 +142,12 @@ a HEMS written in Python and stepped by the test.
 | `--emstest-hems-ski` | `emstest_hems_ski` | the first peer, loopback only |
 | `--emstest-identity` | `emstest_identity` | `~/.emstest/steuerbox.pem` |
 
-Binding anywhere but loopback needs `exposed=True` (`--exposed` on the command
-line), because the simulated devices take writes from anyone who reaches them.
+The simulated devices accept writes from anyone who reaches them, so binding
+anywhere but loopback must be explicit: pass `exposed=True` in Python or
+`--exposed` to `emstest house`. Setting `--emstest-host` to a non-loopback
+address implies it.
 
-## On the desk
+## Run a household from the command line
 
 ```console
 emstest house --sun 6 --load 1 --steuerbox 192.0.2.10:4712 --limit 4.2
@@ -145,20 +159,27 @@ This prints the address, the units and the box's SKI, then one live line:
 12:00:05  grid ▲  1.20 kW  pv  6.00 kW  battery ▼  3.20 kW  54%  load  1.00 kW  last write battery model 704 ✓  § 14a 4.20 kW ✓ acknowledged
 ```
 
-On a terminal, `s`/`S` change the sun, `l`/`L` the load, and `q` quits. Ctrl-C
-prints what was imported, exported and written.
+In a terminal, `s`/`S` change the sun, `l`/`L` the load, and `q` quits. Ctrl-C
+prints what was imported, exported and written. `emstest house --help` lists
+the household's ratings and the box's options.
 
-## Against ems itself
+## Test ems itself
 
-`just emstest-ems` runs the kit against `hemsd`. hemsd recognises each device
-with `hemsd device read`, holds a 2025 roof's § 9 EEG feed-in cap through a
-model 123 ceiling, and acknowledges the box's limit and failsafe values. The
-tests are in `tools/emstest/tests/test_against_ems.py`, which also shows how
+`just emstest-ems` runs the kit against `hemsd`. The suite checks that hemsd
+recognises each device with `hemsd device read`, holds the § 9 EEG
+feed-in cap of a roof commissioned in 2025 through a model 123 ceiling, and acknowledges the box's limit and
+failsafe values. The tests are in `tools/emstest/tests/test_against_ems.py`, which also shows how
 to configure a box for the household. `just emstest` builds the kit and runs
 its own suite.
 
-## What it does not decide
+## Test other HEMS
 
-The assertions measure. What an installation has to hold under § 14a EnWG, and
-how fast, depends on how its devices are connected, so the test states the
-bound.
+`emstest interop evcc` runs the same household and box against evcc from a
+pinned container image. [Interoperability](@/docs/interop.md) shows the
+results and how to reproduce them.
+
+## What emstest does not decide
+
+The assertions measure; they do not certify. What an installation has to hold
+under § 14a EnWG, and how fast, depends on how its devices are connected, so
+each test states its own bound.

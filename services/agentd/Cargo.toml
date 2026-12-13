@@ -25,7 +25,7 @@ axum         = { workspace = true }
 clap         = { version = "4", features = ["derive", "env"] }
 http         = { workspace = true }
 # The one outbound call: `obsd`'s `GET /v1/days`. Taken from the workspace so the
-# fleet shares one HTTP client and one TLS provider (D84, D85).
+# fleet shares one HTTP client and one TLS provider.
 reqwest      = { workspace = true }
 rmcp         = { workspace = true }
 serde        = { workspace = true }

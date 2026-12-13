@@ -751,7 +751,7 @@ async fn a_measured_house_is_planned_rather_than_left_to_its_own_thermostat() {
     );
     // A January day at 3 °C: the house loses heat, so the plan has to put some
     // back. A model that named the asset and asked it for nothing all day would
-    // be a target of zero the arbiter obeys as an instruction (D96).
+    // be a target of zero the arbiter obeys as an instruction.
     assert!(
         commanded.iter().any(|t| t.power.inflow().get() > 0.0),
         "and it is asked to run, because a house at 3 °C outside cools"

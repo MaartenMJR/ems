@@ -21,8 +21,8 @@
 //!
 //! It answers a household's own question — *your operator reduces you at
 //! teatime, four times in five* — and it stops there. Feeding anticipated
-//! windows into the planner was built, measured on four scenarios and removed
-//! (D129): on a dynamic tariff a reduction lands in the evening peak, which is
+//! windows into the planner was built, measured on four scenarios and removed:
+//! on a dynamic tariff a reduction lands in the evening peak, which is
 //! exactly where the price has already told the plan not to be, so the
 //! anticipation is very nearly redundant; on a flat tariff it is worth less than
 //! nothing. The machinery that produced those windows — a confidence policy, a
@@ -123,7 +123,7 @@ pub struct StressProfile {
     /// One bucket per `(day type, quarter hour of the local day)`.
     ///
     /// A sequence rather than a map, for the reason `LoadProfile` learned the
-    /// hard way (D98): a tuple key is something JSON cannot express, so the
+    /// hard way: a tuple key is something JSON cannot express, so the
     /// derive compiles, every other format accepts it, and the one a box
     /// actually stores in fails at run time with no symptom.
     cells: Vec<(DayType, u32, Bucket)>,
@@ -162,12 +162,12 @@ impl StressProfile {
     /// Learn from every quarter hour of `window` and the events that fell in it.
     ///
     /// `window` is the denominator and the caller has to state it, because only
-    /// the caller knows how much of it the box was watching. That is R28's
-    /// lesson applied here: a frequency whose denominator is invisible cannot be
-    /// wrong. A box that was **off** for part of the window has those quarter
-    /// hours counted as "observed, not reduced" and therefore *understates* how
-    /// exposed the household was — which is the safe direction for a figure a
-    /// household reads about its own network operator.
+    /// the caller knows how much of it the box was watching: a frequency whose
+    /// denominator is invisible cannot be wrong. A box that was **off** for
+    /// part of the window has those quarter hours counted as "observed, not
+    /// reduced" and therefore *understates* how exposed the household was —
+    /// which is the safe direction for a figure a household reads about its
+    /// own network operator.
     ///
     /// Only a **network operator's** reduction counts. A record opened because
     /// the manager was holding *itself* at its failsafe value carries
@@ -451,7 +451,7 @@ mod tests {
         // A household whose box has only just been commissioned. Four days of a
         // repeating window is a real pattern and almost no evidence, and the
         // profile has to say both — a frequency of 1,0 read without its
-        // denominator is a coin toss quoted to three significant figures (R28).
+        // denominator is a coin toss quoted to three significant figures.
         let mut profile = StressProfile::new(LAND);
         let all = days(4);
         let events: Vec<ControlEvent> = all.iter().map(|d| reduction(*d, 17, 19)).collect();

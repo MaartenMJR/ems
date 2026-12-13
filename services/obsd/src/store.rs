@@ -1,7 +1,7 @@
 //! Where the fleet's days live.
 //!
 //! One row per site per day. It has to be durable and shared rather than a map
-//! in the process (D157): a box sends a day once and keeps no second copy, so a
+//! in the process: a box sends a day once and keeps no second copy, so a
 //! restart would discard every report — including the named list of households
 //! that did not respect a network operator's reduction — with nothing able to
 //! rebuild it; and two replicas each holding their own would answer about half a
@@ -123,7 +123,7 @@ impl Store {
     ///
     /// `scope` reaches the `WHERE` clause. A tenant-scoped summary that read
     /// every household's rows and discarded most of them afterwards would be
-    /// doing precisely what D112 forbids — computing an aggregate over the whole
+    /// doing precisely what a site scope forbids — computing an aggregate over the whole
     /// fleet and narrowing at the end — and on a shared deployment it would pull
     /// one tenant's day reports through another tenant's request to do it.
     /// [`SiteScope::Every`] is the only scope that reads everything, and it is a
@@ -146,17 +146,17 @@ impl Store {
         const COLUMNS: &str = "SELECT site, day, document, reported_at FROM site_day";
 
         let client = self.db.get().await?;
-        // **Two statements, and the scope is never an optional bound** (D166).
+        // **Two statements, and the scope is never an optional bound**.
         //
         // Written as one with `($2::text[] IS NULL OR site = ANY($2))`, the
         // tenant predicate leaves the `Index Cond` for a `Filter` the moment
         // PostgreSQL switches the cached statement to a generic plan — and the
         // query then reads every *other* tenant's window to answer about one.
-        // That is the boundary D112 draws, so it is an authorisation failure and
+        // That is the tenant boundary, so it is an authorisation failure and
         // not only a slow one. `force_custom_plan` prevents it and is set, but a
         // tenant boundary resting on a session setting configured in another
         // crate is one assertion away from not holding. There is no sentinel for
-        // "every site" the way there is for an unbounded instant (D161), so this
+        // "every site" the way there is for an unbounded instant, so this
         // is the two queries the one statement stood in for.
         // `tests/query_plans.rs` holds both.
         let named = scope.named().map(|s| {

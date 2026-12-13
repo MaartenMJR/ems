@@ -39,7 +39,7 @@ _ERRORS = {
 
 # What holds a limit write back, as eebus's guard names it.
 _HOLDS = {
-    "rate-limit": "LPC lets a box write a limit at most once every 5 minutes "
+    "rate-limit": "LPC lets a box write each value at most once every 5 minutes "
     "(implementation guide §2.10)",
     "refusal-backoff": "the HEMS refused the last write, and each refusal adds a minute "
     "(implementation guide §2.5)",
@@ -230,17 +230,23 @@ class Steuerbox:
         """Require the failsafe limit and the failsafe duration minimum (2–24 h),
         and wait until both are in force on the HEMS.
 
-        The box writes them after a limit has been acknowledged (implementation
-        guide §2.11), so call :meth:`limit` or :meth:`clear` first. A value the
+        The values follow an acknowledged limit (implementation guide §2.11):
+        without one, the box first writes the limit it holds. A value the
         HEMS already holds is not written again, and a changed one at most once
         every five minutes (§2.10). Raises :class:`LimitRefused`
         when the HEMS refuses either value.
         """
         value = _kw(kw, "kw")
         span = _seconds(duration, "duration")
-        kind, which, error = self._native.failsafe(value * 1000, span, _timeout(timeout))
+        kind, which, error, after = self._native.failsafe(value * 1000, span, _timeout(timeout))
         if kind == "in-force":
             return
+        if kind == "held":
+            raise ValueError(
+                f"the failsafe values go out in {after:.0f} s: "
+                f"{_HOLDS.get(which or '', which)}. The box holds them and writes them then; "
+                f"give timeout={after + 10:.0f} to wait for them, or start a new Steuerbox."
+            )
         if kind == "refused":
             raise LimitRefused(
                 f"the HEMS refused the failsafe {which}: SPINE error {error} "
@@ -251,7 +257,8 @@ class Steuerbox:
         if kind == "awaiting-limit":
             raise ValueError(
                 "the box writes the failsafe values only after the HEMS has acknowledged a "
-                "limit (implementation guide §2.11): call limit() or clear() first"
+                "limit (implementation guide §2.11): call limit() or clear() first. "
+                "The box keeps them and writes them then."
             )
         if kind == "unavailable":
             raise NotConnected(

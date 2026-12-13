@@ -537,7 +537,7 @@ fn clock(minutes: u16) -> String {
 ///
 /// # What it refuses to start with
 ///
-/// Everything the registry can catch is caught before a byte moves (D75), and
+/// Everything the registry can catch is caught before a byte moves, and
 /// `--check` is that half on its own — the command an installer runs before
 /// leaving the cellar. The alternative is a box that comes up, looks healthy and
 /// is never told about a reduction, which is the failure this daemon exists to
@@ -1304,7 +1304,7 @@ async fn execute(command: Command) -> anyhow::Result<()> {
                 // and every reference day is dated before that — so the same
                 // day moves forward in whole weeks, keeping its weekday and its
                 // season, rather than demonstrating an allocation nobody would
-                // perform (D179).
+                // perform.
                 let before = scenario.date;
                 scenario = scenario.on_a_day_sharing_reaches();
                 if scenario.date != before {

@@ -5,7 +5,7 @@
 //! `obsd` holds the fleet's days and is the only thing that does. `agentd`
 //! could have read the same database — two daemons on one schema — and that is
 //! the shape this deliberately does not take: the scope predicate that keeps one
-//! tenant's rows out of another tenant's answer lives in `obsd`'s store (D112),
+//! tenant's rows out of another tenant's answer lives in `obsd`'s store,
 //! and a second reader with its own `SELECT` is a second place for that rule to
 //! be got wrong. So the boundary is `obsd`'s own `GET /v1/fleet`, authorised as
 //! whatever credential `agentd` presents — which holds `hems.fleet.read` and
@@ -120,7 +120,7 @@ impl Obsd {
     /// `endpoint` would carry this daemon's **credential** across a network in
     /// the clear. That second check is the one this daemon was missing: the
     /// token it presents holds `hems.fleet.read`, which reads every household in
-    /// the tenant, and it was being sent to whatever scheme was configured (D85).
+    /// the tenant, and it was being sent to whatever scheme was configured.
     pub fn new(
         endpoint: impl Into<String>,
         token: impl Into<String>,
@@ -213,7 +213,7 @@ mod tests {
         // The token this daemon presents holds `hems.fleet.read` — every
         // household in the tenant. Sending it in the clear once is sending it
         // for ever, so the endpoint is checked at start-up and the daemon does
-        // not come up (D85).
+        // not come up.
         assert!(matches!(
             Obsd::new(
                 "http://obsd.example/",

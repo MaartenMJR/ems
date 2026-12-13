@@ -525,7 +525,7 @@ impl NativeSteuerbox {
         watts: f64,
         duration: f64,
         timeout: f64,
-    ) -> PyResult<(&'static str, Option<&'static str>, u32)> {
+    ) -> PyResult<(&'static str, Option<&'static str>, u32, f64)> {
         if !(watts.is_finite() && duration.is_finite() && duration >= 0.0) {
             return Err(PyValueError::new_err(
                 "the failsafe limit and duration are finite numbers",
@@ -538,22 +538,26 @@ impl NativeSteuerbox {
             .check()
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         let (reply, answer) = oneshot::channel();
-        self.send(steuerbox::Command::Failsafe(wanted, reply))?;
+        let deadline = bounded(timeout)?;
+        self.send(steuerbox::Command::Failsafe(wanted, deadline, reply))?;
         Ok(match self::answer(py, &self.runtime, answer, timeout)? {
-            Some(steuerbox::FailsafeAnswer::InForce) => ("in-force", None, 0),
+            Some(steuerbox::FailsafeAnswer::InForce) => ("in-force", None, 0, 0.0),
             Some(steuerbox::FailsafeAnswer::Refused(value, error)) => {
                 let which = match value {
                     FailsafeValue::Limit(_) => "limit",
                     FailsafeValue::DurationMinimum(_) => "duration",
                     _ => "value",
                 };
-                ("refused", Some(which), error)
+                ("refused", Some(which), error, 0.0)
             }
-            Some(steuerbox::FailsafeAnswer::Unavailable) => ("unavailable", None, 0),
-            Some(steuerbox::FailsafeAnswer::Unresponsive) => ("unresponsive", None, 0),
-            Some(steuerbox::FailsafeAnswer::AwaitingLimit) => ("awaiting-limit", None, 0),
-            Some(steuerbox::FailsafeAnswer::NotReady) => ("not-ready", None, 0),
-            None => ("timeout", None, 0),
+            Some(steuerbox::FailsafeAnswer::Unavailable) => ("unavailable", None, 0, 0.0),
+            Some(steuerbox::FailsafeAnswer::Unresponsive) => ("unresponsive", None, 0, 0.0),
+            Some(steuerbox::FailsafeAnswer::AwaitingLimit) => ("awaiting-limit", None, 0, 0.0),
+            Some(steuerbox::FailsafeAnswer::Held(seconds, by)) => {
+                ("held", Some(hold(by)), 0, seconds)
+            }
+            Some(steuerbox::FailsafeAnswer::NotReady) => ("not-ready", None, 0, 0.0),
+            None => ("timeout", None, 0, 0.0),
         })
     }
 

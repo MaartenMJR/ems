@@ -73,6 +73,14 @@ pub const SOLARSPITZEN_START: Date = time::macros::date!(2025 - 02 - 25);
 /// version applicable to it — see [`Para9Status::legacy_70_percent`].
 pub const EXEMPT_WINDOW_START: Date = time::macros::date!(2023 - 01 - 01);
 
+/// The first day of the EEG 2027.
+///
+/// `eeg` answers a plant commissioned from this day out of its preview of the
+/// bill (BT-Drs. 21/9691), which is not promulgated. Until it is, ems asks it
+/// nothing about such a plant: § 9 keeps the 60 % of the law in force, and § 51
+/// says no version is promulgated ([`Para51Gap::NoLaw`]).
+pub const EEG_2027_START: Date = time::macros::date!(2027 - 01 - 01);
+
 /// The share of installed capacity a capped system may feed in,
 /// § 9 Abs. 2 S. 1 Nr. 2 lit. b and Nr. 3 EEG.
 pub const CAP_FRACTION: f64 = 0.60;
@@ -201,20 +209,56 @@ impl GenerationProfile {
     /// That is the opposite default from § 14a participation, and for the
     /// opposite reason: there, silence risks exceeding a network operator's
     /// limit; here it only risks throwing away a household's own energy.
+    ///
+    /// Steps 3 and 4 are [`eeg`]'s `Plant::feed_in_cap`, which cites § 9 EEG 2023
+    /// as amended on 25.02.2025 and § 100 Abs. 3b for every answer. ems asks it
+    /// with what is left once step 1 has not lifted the cap: not
+    /// direct-marketed and not yet tested.
     #[must_use]
     pub fn statutory_limit(&self) -> Option<StatutoryLimit> {
         if self.para9.relief.lifts_cap() || self.is_exempt_steckersolargeraet() {
             return None;
         }
         match self.commissioned_at? {
-            d if d >= SOLARSPITZEN_START => {
+            // The law in force until the EEG 2027 is promulgated.
+            d if d >= EEG_2027_START => {
                 (self.installed_dc < CAP_MAX_SIZE_EXCLUSIVE).then_some(StatutoryLimit::Cap60)
             }
-            d if d >= EXEMPT_WINDOW_START => None,
+            d if d >= EXEMPT_WINDOW_START => self.cap_of_2023(d),
             _ => self
                 .para9
                 .legacy_70_percent
                 .then_some(StatutoryLimit::Cap70Legacy),
+        }
+    }
+
+    /// § 9 EEG 2023 for a plant of 2023 – 2026 that nothing has relieved, as
+    /// `eeg` reads it.
+    fn cap_of_2023(&self, commissioned: Date) -> Option<StatutoryLimit> {
+        use eeg::{ControlTest, Kilowatt, Plant, Solar};
+
+        let capacity = Decimal::try_from(self.installed_dc.kw())
+            .ok()
+            .and_then(|kw| Kilowatt::new(kw.round_dp(3)).ok())?;
+        let since = eeg::Date::try_from(commissioned).ok()?;
+        // The cap answers the same on every day until the test; the first day
+        // `eeg` answers is the Solarspitzengesetz's.
+        let on = eeg::Date::try_from(commissioned.max(SOLARSPITZEN_START)).ok()?;
+        let plant = Plant::solar(
+            Solar::Building {
+                full_feed_in: false,
+            },
+            capacity,
+            since,
+        )
+        .with_direct_marketing(false)
+        .with_control_test(ControlTest::Pending);
+        match plant.feed_in_cap(on) {
+            Ok(cap) => cap.value().share.map(|_| StatutoryLimit::Cap60),
+            // Every fact `eeg` asks for is stated above, so an error is a
+            // defect. The cap staying on costs feed-in; lifting it wrongly
+            // feeds in above a statutory limit.
+            Err(_) => Some(StatutoryLimit::Cap60),
         }
     }
 
@@ -457,6 +501,9 @@ pub fn negative_prices(profile: &GenerationProfile) -> NegativePrices {
     let Some(commissioned) = profile.commissioned_at else {
         return NegativePrices::Unknown(Para51Gap::Commissioned);
     };
+    if commissioned >= EEG_2027_START {
+        return NegativePrices::Unknown(Para51Gap::NoLaw);
+    }
     // A date `eeg` cannot hold lies centuries away from any version of the law.
     let Ok(since_day) = eeg::Date::try_from(commissioned) else {
         return NegativePrices::Unknown(Para51Gap::NoLaw);
@@ -734,6 +781,21 @@ mod tests {
             ..balcony
         };
         assert_eq!(oversized.statutory_limit(), Some(StatutoryLimit::Cap60));
+    }
+
+    #[test]
+    fn a_plant_of_2027_is_judged_by_the_law_in_force_not_by_the_bill() {
+        // `eeg` would answer 50 % and a § 51 rule from BT-Drs. 21/9691, which
+        // is not promulgated; the 60 % of § 9 EEG 2023 stays.
+        let last = profile(9.8, Some(time::macros::date!(2026 - 12 - 31)));
+        let first = profile(9.8, Some(EEG_2027_START));
+        assert_eq!(last.statutory_limit(), Some(StatutoryLimit::Cap60));
+        assert_eq!(first.statutory_limit(), Some(StatutoryLimit::Cap60));
+        assert_eq!(profile(100.0, Some(EEG_2027_START)).statutory_limit(), None);
+        assert_eq!(
+            negative_prices(&first),
+            NegativePrices::Unknown(Para51Gap::NoLaw)
+        );
     }
 
     #[test]

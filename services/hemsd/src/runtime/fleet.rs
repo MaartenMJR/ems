@@ -200,7 +200,7 @@ impl Fleet {
     ///
     /// # Errors
     /// Where the HTTP client cannot be built, and where either URL would carry
-    /// this box's questions across a network in the clear (D85).
+    /// this box's questions across a network in the clear.
     pub fn new(
         settings: &crate::config::FleetSettings,
         http: &ems_service::HttpSettings,

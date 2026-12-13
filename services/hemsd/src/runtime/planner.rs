@@ -75,7 +75,7 @@ pub struct Learned {
     /// it: the corrector's job is to follow the array so the plan stays good,
     /// and this one's is to notice it moving so the household finds out. A
     /// fortnight after a string fails, `pv` has learned the lower output and
-    /// nothing anywhere says the roof got worse (D199).
+    /// nothing anywhere says the roof got worse.
     pub health: ems_forecast::PlantHealth,
     /// Which house this is: the thermal record, and the building fitted from it.
     ///
@@ -387,7 +387,7 @@ pub struct Published {
     /// The corrector has to be taught against the same modelled number the
     /// forecast used, or it learns the cloud rather than the roof.
     pub modelled_pv: Arc<RwLock<std::collections::BTreeMap<Slot, f64>>>,
-    /// The bands the standing plan was made against (D117).
+    /// The bands the standing plan was made against.
     pub bands: Arc<RwLock<crate::runtime::day::PublishedBands>>,
     /// The outdoor temperature the plan was made against, by slot.
     ///
@@ -735,12 +735,12 @@ async fn attempt(
         // Named exactly where the problem models it, for the same reason the
         // tank is: an asset named but not modelled emits a target of zero with
         // an envelope pinned at zero, and the arbiter obeys that as an
-        // instruction (D96).
+        // instruction.
         heat_pump: thermal.as_ref().and(planner.household.heat_pump.clone()),
         // Named only where the problem models it, which here means only where a
         // driver measured the tank: naming an asset the problem does not model
         // emits a target of zero with an envelope pinned at zero, and the
-        // arbiter obeys that as an instruction (D96).
+        // arbiter obeys that as an instruction.
         dhw: dhw.as_ref().and(planner.household.dhw.clone()),
         shiftable: Vec::new(),
     };
@@ -906,7 +906,7 @@ pub type LastInputs = std::sync::Arc<tokio::sync::Mutex<Option<Inputs>>>;
 
 /// Hand the control loop the three series the plan was made against.
 ///
-/// All three for the same reason, which is D117's: the loop is the only place
+/// All three for the same reason: the loop is the only place
 /// that knows a quarter hour is *over*, and it must score and learn against
 /// what was **acted on** rather than against a fresh forecast. A band nobody
 /// planned against says nothing about the plan, and a building identified from
@@ -1037,7 +1037,7 @@ fn dhw_model(
         standing_loss: tank.standing_loss,
         // The installation's own set point, through the same arithmetic the
         // fill level is read with — so the tank the baseline holds is the tank
-        // this household asked for (D183).
+        // this household asked for.
         thermostat_set: tank.stored_heat(tank.t_set_c),
         ..DhwModel::tank(tank.usable_heat(), tank.heater)
     })
@@ -1097,7 +1097,7 @@ fn heat_pump_model(
     // The unit's own cooling rating, where it has one. Read off the asset rather
     // than assumed, for the reason `heat_pump_cooling_kw` gives: a box that
     // guessed would either leave a household hot with the hardware to fix it or
-    // command a mode the compressor does not have (D202).
+    // command a mode the compressor does not have.
     unit.max_cooling = hp
         .cooling_electrical
         .unwrap_or(ems_core::prelude::Power::ZERO);
@@ -1195,7 +1195,7 @@ fn ev_session(
     if energy_now >= energy_target {
         // Already there. Left out rather than added with nothing to do, because
         // a named asset the problem does not move is a target of zero the
-        // arbiter obeys (D96).
+        // arbiter obeys.
         return None;
     }
     let departure = charging.departure_slot(now, horizon)?;
@@ -1222,7 +1222,7 @@ fn ev_session(
 ///
 /// A self-managed battery can report its state of charge without accepting
 /// power targets. Excluding it here keeps projected energy and arbiter commands
-/// consistent with the installed actuator (D96).
+/// consistent with the installed actuator.
 fn drivable(observed: &crate::drivers::Observed, id: &ems_core::prelude::AssetId) -> Option<()> {
     (!observed.uncommandable.contains(id)).then_some(())
 }
@@ -1264,7 +1264,7 @@ mod tests {
     /// The gate that makes the whole driver worth building. A store's state of
     /// charge is not a thing to assume, and the guess is wrong in the expensive
     /// direction: a tank guessed full is one nobody heats overnight, and the
-    /// household finds out in the shower. D96 is the other half — naming an
+    /// household finds out in the shower. The other half is that naming an
     /// asset the problem does not model emits a target of zero with an envelope
     /// pinned at zero, which the arbiter obeys as an instruction, so an unread
     /// tank must be absent from *both*.

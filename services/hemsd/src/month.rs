@@ -7,7 +7,7 @@ use time::Date;
 
 use crate::home::Receipt;
 
-/// How many closed days the box keeps: M11's ninety consecutive day reports.
+/// How many closed days the box keeps: a field trial's ninety consecutive day reports.
 pub const KEPT_DAYS: usize = 90;
 
 /// The priced half of a closed day, in whole cents.

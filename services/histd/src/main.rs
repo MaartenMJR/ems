@@ -77,7 +77,7 @@ async fn main() -> anyhow::Result<()> {
 
     // The database *is* this daemon's readiness: it has no other upstream, and
     // what it is asked for is what the database holds. Vital, so a watcher that
-    // died cannot leave a green probe over an unreachable store (D146).
+    // died cannot leave a green probe over an unreachable store.
     health.vital(
         "store",
         signal.clone(),
@@ -90,7 +90,7 @@ async fn main() -> anyhow::Result<()> {
     // **Vital**, and the quietest of the three: a retention loop that has died
     // sweeps nothing, so the two years of `[A1 7.3]` evidence grow without bound
     // and the only symptom is a disk filling up months later. `/livez` used to
-    // stay green through all of it (D132).
+    // stay green through all of it.
     health.vital(
         "retention",
         signal.clone(),

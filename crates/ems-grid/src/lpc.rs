@@ -3,7 +3,7 @@
 //! The machine is [`eebus`]'s, reached through `ems_drv::eebus::Lpc`, and there
 //! is exactly one of it in the workspace: two implementations of a certifiable
 //! state machine disagree, and the one that is wrong is whichever the
-//! certification laboratory is not looking at (D186). The reference days drive
+//! certification laboratory is not looking at. The reference days drive
 //! that one, and `ems-drv`'s `lpc_exhaustive.rs` explores it.
 //!
 //! What lives here is the **name of the state**, because that is grid-rule

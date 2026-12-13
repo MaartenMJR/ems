@@ -1,6 +1,6 @@
 # ems-flex
 
-Translate household assets into S2 resource descriptions and a manager’s instructions back into device commands. S2 lets a Customer Energy Manager schedule a resource using its operating limits, stored energy or available programmes. The wire types come from [s2-kit](https://github.com/hupe1980/s2-kit).
+Translate household assets into S2 resource descriptions, and a manager’s instructions back into device commands. S2 (EN 50491-12-2) lets a Customer Energy Manager schedule a resource using its operating limits, stored energy or available programmes. The wire types come from [s2-kit](https://github.com/hupe1980/s2-kit).
 
 | Control type | Resource represented |
 |---|---|
@@ -15,6 +15,6 @@ Use `describe_site` to enumerate the supported descriptions and the assets it co
 
 [API reference](https://docs.rs/ems-flex) · [Guide](https://hupe1980.github.io/ems/docs/flexibility/)
 
-## License
+## Licence
 
 MIT OR Apache-2.0

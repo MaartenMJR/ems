@@ -91,14 +91,14 @@ pub fn band_pinball(band: Band, actual: f64) -> f64 {
 /// [`crate::residual`]'s argument: the weighting that would make the three
 /// nodes unbiased is `0,261 / 0,477 / 0,261`, and 0,261 is a constant *fitted
 /// to a normal*. A roof's residual is not normal — it has a hard ceiling at the
-/// clear sky and a long tail down (D62) — so correcting the bias with that
+/// clear sky and a long tail down — so correcting the bias with that
 /// number would import exactly the distributional assumption this crate removed
 /// from the band itself.
 ///
 /// So it is a score to compare with **itself**: across days, across households,
 /// across two candidate models on the same band. That is what
 /// [`Calibration::merge`] and the fleet view actually do with it, and no
-/// caller anywhere puts it beside a figure from a paper (D176).
+/// caller anywhere puts it beside a figure from a paper.
 #[must_use]
 pub fn band_crps(band: Band, actual: f64) -> f64 {
     2.0 * band_pinball(band, actual)
@@ -276,7 +276,7 @@ mod tests {
     /// the workspace that produces independent days — cannot use it anyway,
     /// because it merges as it goes rather than holding a sweep in memory. A
     /// second way to do what the daemon does by hand is a second thing to keep
-    /// right (R20).
+    /// right.
     fn back_test<I>(days: impl IntoIterator<Item = I>) -> Calibration
     where
         I: IntoIterator<Item = (Band, f64)>,

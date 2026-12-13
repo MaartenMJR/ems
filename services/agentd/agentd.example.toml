@@ -7,7 +7,7 @@ journal = "/var/lib/agentd/journal.redb"
 # Which operator's households the specialists read. "*" is every household this
 # deployment knows, which is right for a single tenant and is a cross-tenant read
 # in any other — so it is written down rather than being what happens when a
-# field is missing (D112).
+# field is missing.
 tenant = "*"
 
 # A shared deployment names each operator's households instead:
@@ -21,7 +21,7 @@ tenant = "*"
 # ── Where the days come from ─────────────────────────────────────────────────
 #
 # `obsd`'s **API**, not its database. The predicate that keeps one tenant's rows
-# out of another tenant's answer lives in `obsd`'s store (D112), and a second
+# out of another tenant's answer lives in `obsd`'s store, and a second
 # reader with its own SELECT is a second place for that rule to be got wrong.
 obsd = "https://obsd:7780"
 
@@ -57,14 +57,14 @@ review_every_s = 21600
 # Off by default. It speaks about households, so a token is required when it is
 # switched on, and every call is authorised as whatever authority that token
 # already carries here — the same credential the REST route reads, so the two
-# surfaces cannot come to different conclusions about one caller (D111).
+# surfaces cannot come to different conclusions about one caller.
 [mcp]
 enabled = false
 # token = "env:EMS_AGENTD_MCP_TOKEN"
 
 # ── The shell ────────────────────────────────────────────────────────────────
 #
-# A table, as on every other daemon in this workspace (D160): an operator who
+# A table, as on every other daemon in this workspace: an operator who
 # has written `[service]` for one has written it for all of them.
 #
 # Loopback by default: what this daemon serves is a health surface, the advisory

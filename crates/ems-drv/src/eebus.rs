@@ -64,7 +64,7 @@ use eebus::usecases::{descriptor, limitation, lpc, lpp, mgcp};
 ///
 /// Re-exported rather than restated. They were stated a second time in
 /// `ems-grid::lpc`, and a second statement of a number a certification
-/// laboratory checks is the defect D186 removed: whichever copy is wrong, it is
+/// laboratory checks is a defect, now removed: whichever copy is wrong, it is
 /// the one the laboratory is not looking at. A caller that needs the heartbeat
 /// cadence — a simulated Steuerbox, a test — takes it from here.
 pub use eebus::usecases::limitation::{
@@ -1032,7 +1032,7 @@ mod tests {
     #[test]
     fn the_only_thing_this_box_may_time_out_on_is_a_heartbeat() {
         // `DriverCapabilities::reports_on_change` decides whether the registry
-        // may judge a driver by the age of its last reading (D149), and until
+        // may judge a driver by the age of its last reading, and until
         // `eebus` 0.9 it was a hand-written list of which of hems's own drivers
         // subscribe. The specifications now answer it: every scenario of every
         // use case here is subscription-driven, and what separates them is

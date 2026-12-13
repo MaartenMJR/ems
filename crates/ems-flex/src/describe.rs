@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 ///
 /// `s2-kit` carries its own `Timestamp` and a `From<time::OffsetDateTime>` behind
 /// the `time` feature, so the conversion is the library's and `time` stays the
-/// only calendar in the product (D201).
+/// only calendar in the product.
 fn utc(at: OffsetDateTime) -> s2_kit::types::Timestamp {
     at.into()
 }

@@ -38,8 +38,7 @@ pub type PublishedBands = BTreeMap<Slot, (Band, Band)>;
 /// The box makes the forecast and later meters the truth, so it can score
 /// itself — and it is the only thing that can, because the fleet never sees the
 /// bands. Without this a fleet's `forecast_is_calibrated` could only ever be
-/// true of simulations, since twenty independent *real* days would never arrive
-/// (R22, R23).
+/// true of simulations, since twenty independent *real* days would never arrive.
 #[derive(Debug, Clone, Default)]
 pub struct Scored {
     pv: Vec<(Band, f64)>,
@@ -293,7 +292,7 @@ pub(crate) fn report_and_bill(
     // charge point's generation, and reading it as production is what made a
     // household running almost entirely off its own sun report a
     // self-sufficiency of nought: on a summer day its export exceeds its
-    // battery's discharge and the subtraction below floors at zero (D124).
+    // battery's discharge and the subtraction below floors at zero.
     let produced_kwh: f64 = registers.iter().filter_map(|q| q.production).map(kwh).sum();
 
     // One arithmetic, in one place: the simulator asks the same function.
@@ -363,7 +362,7 @@ mod tests {
     /// One recorded quarter hour. `produced` is the **roof**, which is a
     /// quantity of its own — the `device_generation` register beside it is the
     /// storage system's, and this fixture keeps them different numbers so that
-    /// a report reading one for the other fails here (D124).
+    /// a report reading one for the other fails here.
     fn register(
         slot_from: time::OffsetDateTime,
         i: i64,

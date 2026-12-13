@@ -1,6 +1,8 @@
 # EMS browser simulations
 
-The Zola page asks when to start a 120 kW battery. At build time, `ems_sim::peak` evaluates the bundled trace used by `cemsd demo`. The browser selects a precomputed result. Its inputs are two choices, encoded as 0 (start now) and 1 (wait two minutes). The original meter close is independent of that choice.
+A WebAssembly module behind the two interactive pages of the documentation site. It carries results the native ems crates computed at build time, so the pages run without a server or a device connection. It is not published.
+
+The peak challenge asks when to start a 120 kW battery. At build time, `ems_sim::peak` evaluates the bundled trace used by `cemsd demo`. The browser selects a precomputed result. Its inputs are two choices, encoded as 0 (start now) and 1 (wait two minutes). The original meter close is independent of that choice.
 
 The household solar simulator compares the steady-state setpoints of a switchable wallbox. The build runs `ems_device::realisable` for every selectable surplus (0–12,000 W in 10 W steps) and both phase modes. Those 2,402 results are embedded in the same module. The page needs no device connection.
 

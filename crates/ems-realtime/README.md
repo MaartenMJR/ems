@@ -18,6 +18,6 @@ $ cargo add ems-realtime
 API reference on [docs.rs](https://docs.rs/ems-realtime); the design is explained in
 [Architecture](https://hupe1980.github.io/ems/docs/architecture/).
 
-## License
+## Licence
 
 MIT OR Apache-2.0

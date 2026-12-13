@@ -311,7 +311,7 @@ enum State {
 /// discovery reports no models, and the guard falls back to a nameplate) and
 /// both are a box that reads one device for ever and never manages it. The same
 /// reasoning as `super::decode::scaled`: bound what hardware nobody here
-/// controls can ask for (D128).
+/// controls can ask for.
 ///
 /// Sixty-four is far above anything real; the largest device this workspace has
 /// met publishes eleven. Stopping needs no log line to be visible — a truncated

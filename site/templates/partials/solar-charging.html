@@ -1,20 +1,20 @@
 <article id="solar-charging" class="solar-lab">
-  <header><p class="context">Household simulation</p>
-    {% if embedded %}<h2>Can the car charge on sunshine?</h2>{% else %}<h1>Can the car charge on sunshine?</h1>{% endif %}
-    <p>Slide the surplus past each charging threshold. See when the car can start and how much sunshine each phase setting can use.</p>
+  <header><p class="context">{{ trans(key="solar_context", lang=lang) }}</p>
+    {% if embedded %}<h2>{{ trans(key="solar_title", lang=lang) }}</h2>{% else %}<h1>{{ trans(key="solar_title", lang=lang) }}</h1>{% endif %}
+    <p>{{ trans(key="solar_lead", lang=lang) }}</p>
   </header>
   <div id="solar-controls" class="solar-panel" hidden>
-    <label for="solar-surplus">Surplus solar power</label>
+    <label for="solar-surplus">{{ trans(key="solar_surplus", lang=lang) }}</label>
     <output id="solar-available" for="solar-surplus"></output>
     <input type="range" id="solar-surplus" min="0" max="12000" step="10" value="2000" aria-describedby="solar-unit">
     <div class="solar-scale" aria-hidden="true"><span>0 kW</span><span>12 kW</span></div>
-    <p id="solar-unit">Solar power left after the house has taken its share.</p>
-    <div class="solar-presets" role="group" aria-label="Try a charging threshold">
-      <button type="button" data-watts="1380">One-phase start · 1.38 kW</button>
-      <button type="button" data-watts="4140">Three-phase start · 4.14 kW</button>
+    <p id="solar-unit">{{ trans(key="solar_unit", lang=lang) }}</p>
+    <div class="solar-presets" role="group" aria-label="{{ trans(key="solar_presets", lang=lang) }}">
+      <button type="button" data-watts="1380">{{ trans(key="solar_one_start", lang=lang) }}</button>
+      <button type="button" data-watts="4140">{{ trans(key="solar_three_start", lang=lang) }}</button>
     </div>
     <div class="solar-modes" aria-live="polite" aria-atomic="true">
-      {% for label in ["One phase", "Three phases"] %}
+      {% for label in [trans(key="solar_one", lang=lang), trans(key="solar_three", lang=lang)] %}
       <section>{% if embedded %}<h3>{{ label }}</h3>{% else %}<h2>{{ label }}</h2>{% endif %}
         <p class="solar-reading"></p>
         <meter aria-hidden="true" min="0" max="11000" value="0"></meter>
@@ -23,11 +23,11 @@
       {% endfor %}
     </div>
   </div>
-  <details id="solar-example"><summary>View the worked example</summary>
-    <p id="solar-failed" hidden>The interactive model couldn’t load. Compare the four solar levels below.</p>
+  <details id="solar-example"><summary>{{ trans(key="sim_example", lang=lang) }}</summary>
+    <p id="solar-failed" hidden>{{ trans(key="solar_failed", lang=lang) }}</p>
     {{ scenario.content | safe }}
   </details>
-  <details class="solar-assumptions"><summary>Wallbox assumptions</summary><p>The car is ready to charge. Each active phase draws 6–16 A at 230 V, up to 11 kW in total. The display shows the setpoint after phase switching completes.</p></details>
-  <a href="{{ get_url(path='@/docs/household.md') }}">Explore the household gateway →</a>
+  <details class="solar-assumptions"><summary>{{ trans(key="solar_assumptions", lang=lang) }}</summary><p>{{ trans(key="solar_assumptions_body", lang=lang) }}</p></details>
+  <a href="{{ get_url(path='@/docs/household.md', lang=lang) }}">{{ trans(key="solar_guide", lang=lang) }}</a>
 </article>
 <script type="module" src="{{ get_url(path='solar/charging.js') }}"></script>

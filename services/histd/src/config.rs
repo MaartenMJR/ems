@@ -7,7 +7,7 @@ pub struct Settings {
     /// The shared daemon settings — `[service]` in the file.
     ///
     /// A **table** rather than a flattened set of top-level keys, so every
-    /// daemon in this workspace is configured the same way (D160): an operator
+    /// daemon in this workspace is configured the same way: an operator
     /// who has written `[service] listen = …` for one has written it for all of
     /// them. The environment override is unaffected either way — it goes through
     /// `AsMut<Settings>` rather than through the file's shape.
@@ -38,7 +38,7 @@ pub struct Settings {
     /// households here, and an operator credential names the tenant it belongs
     /// to. A single-tenant deployment leaves this empty and writes
     /// `tenant = "*"` on its credential, which is the same reach stated out
-    /// loud rather than arrived at by omission (D112).
+    /// loud rather than arrived at by omission.
     #[serde(default)]
     pub tenants: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// The operator credentials, each scoped to a tenant.
@@ -52,7 +52,7 @@ pub struct Settings {
     /// A fleet service, so a database a fleet can reach: what this daemon holds
     /// is every household's § 14a evidence, and a file on one node cannot be
     /// replicated, cannot be read by a second replica and cannot outlive the
-    /// node (D156). The URL itself is a reference to a credential rather than
+    /// node. The URL itself is a reference to a credential rather than
     /// the credential — see [`ems_service::DbSettings`].
     #[serde(default)]
     pub database: ems_service::DbSettings,
@@ -140,7 +140,7 @@ pub enum MispelSettings {
     /// computes it and names the quarter hours where it is not, because the
     /// alternative is a household learning that its levy privilege lapsed from
     /// its network operator rather than from its own box. `[MiSpeL A1 2.1.5]`
-    /// for the formula, and D142 for the planner's half — it refuses to
+    /// for the formula, and the planner's disjunction is the other half — it refuses to
     /// *schedule* a simultaneous charge, and this is what says none happened.
     Ausschliesslichkeit,
     /// **Abgrenzung** (Anlage 1) — the quarter-hourly formulas (1)–(32),

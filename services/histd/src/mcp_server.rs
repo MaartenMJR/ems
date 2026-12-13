@@ -54,7 +54,7 @@ pub struct State {
     ///
     /// Not one authority for the whole surface: every tool resolves the request
     /// that reached *it*, so this surface has exactly the reach of whoever is on
-    /// the other end of it (D111).
+    /// the other end of it.
     pub auth: ems_service::McpAuth,
 }
 
@@ -470,7 +470,7 @@ mod tests {
     #[tokio::test]
     async fn a_household_reads_its_own_site_and_no_other() {
         // One surface, two callers, two answers — which is the whole of the
-        // correction to the withdrawn D107. The database path is deliberately
+        // correction to the old single-token surface. The database path is deliberately
         // unopenable: a check that runs *before* the read cannot be satisfied by
         // an empty result, and one that ran after would fail here with a store
         // error rather than an authorisation error.

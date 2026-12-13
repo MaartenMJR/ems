@@ -512,7 +512,13 @@ impl Driver for SunSpec {
             return self.command_storage(command, now);
         }
         let Command::ProductionCeiling(ceiling) = command else {
-            return Err(DriverError::Unsupported(format!("{command:?}")));
+            // Said in the operator's terms: the gateway would otherwise log
+            // "cannot express ActivePower(0)" on every start for a battery it
+            // was only ever told to read.
+            return Err(DriverError::Unsupported(format!(
+                "{command:?}: without `manage_storage` this SunSpec device is read, and only \
+                 an inverter's production ceiling is written"
+            )));
         };
         // The link first, and the order matters. A device that has never been
         // connected to has never been walked either, so it has no model 123

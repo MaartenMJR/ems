@@ -56,7 +56,7 @@ fn a_summer_day_runs_the_house_almost_entirely_off_its_own_roof() {
     );
     // Eighty per cent, not eighty-five: a threshold is calibrated against
     // whatever the model can do, and forbidding one pack to charge and discharge
-    // at once (D214) is worth three points of this day's self-sufficiency.
+    // at once is worth three points of this day's self-sufficiency.
     assert!(
         r.self_sufficiency > 0.80,
         "self-sufficiency was only {:.0} %",
@@ -322,7 +322,7 @@ fn the_sixty_percent_cap_costs_a_roof_what_an_intelligent_meter_would_have_saved
     // seam this day watches is a *reactive* limiter meeting an uncommanded
     // export step, and a reversible unit absorbing surplus at exactly those
     // moments smooths the step away — the overshoot went structurally to zero
-    // when cooling arrived (D202), which would have left the bound below
+    // when cooling arrived, which would have left the bound below
     // guarding nothing. A day that measures the § 9 seam measures that and not a
     // second consumer of the same kilowatts.
     let capped = run(&Scenario::summer_capped(&heating_only())).unwrap();
@@ -347,7 +347,7 @@ fn the_sixty_percent_cap_costs_a_roof_what_an_intelligent_meter_would_have_saved
     // EEG says "die maximale Wirkleistungseinspeisung auf 60 Prozent der
     // installierten Leistung begrenzen", and § 8a Abs. 1 says the limit is to be
     // held "jederzeit": a power, at the connection point, at every instant. The
-    // register is a **diagnostic** (D27, corrected), and what is asserted about
+    // register is a **diagnostic**, and what is asserted about
     // the statutory quantity itself is the instantaneous bound below.
     //
     // The allowance here is therefore derived rather than chosen: the register
@@ -443,7 +443,7 @@ fn the_sixty_percent_cap_costs_a_roof_what_an_intelligent_meter_would_have_saved
     // rather than a number of kilowatt-hours. It was `< 5,0 kWh`, and it was
     // calibrated against a house that ran its heat pump for 10,4 kWh on a sunny
     // 15 May — because the model had no solar or internal gains and thought the
-    // building needed heating (D175). Give the house its free heat and the heat
+    // building needed heating. Give the house its free heat and the heat
     // pump takes 2,7 kWh, so there is 7 kWh less absorption exactly when the
     // roof is at its peak, and the cap costs more. The claim being made is
     // "small against what the roof made", and stating it that way is the only
@@ -588,7 +588,7 @@ fn the_hot_water_tank_is_a_store_and_the_plan_uses_it_as_one() {
 ///
 /// For the controlled experiments — the contactor, the charge limit — whose
 /// question is what happens to a *surplus*. A reversible unit is a second
-/// consumer of exactly that surplus (D202), and a day that measures a contactor
+/// consumer of exactly that surplus, and a day that measures a contactor
 /// while cooling competes for the same kilowatts measures two things and
 /// attributes the sum to one. It is the same rule the autumn day's unloaded
 /// dishwasher follows.
@@ -614,7 +614,7 @@ fn without_a_planner_the_house_still_runs_off_its_own_roof() {
     ))
     .unwrap();
     // Seven rather than five, and 85 % rather than 90 %, because the household
-    // now **cools** (D202). A reversible unit on its own thermostat answers a hot
+    // now **cools**. A reversible unit on its own thermostat answers a hot
     // evening room after the roof has finished for the day, so the fallback
     // imports more and is less self-sufficient than it was when the same house
     // simply sweltered. That is a worse *number* and a better *house*, and the
@@ -630,7 +630,7 @@ fn without_a_planner_the_house_still_runs_off_its_own_roof() {
     // figure this replaced put `production − export` over the loads it could
     // see, so a June day whose surplus went into a battery counted the charging
     // in the numerator and not the denominator, passed one, and clamped —
-    // reporting perfect autarky and 2,6 kWh of import in the same table (D125).
+    // reporting perfect autarky and 2,6 kWh of import in the same table.
     assert!(
         r.self_sufficiency < 1.0,
         "a household that imported {:.1} kWh is not wholly self-sufficient",
@@ -751,7 +751,7 @@ fn the_days_own_generation_is_shared_over_a_forty_two_c_community() {
     // is why `allocate_by` does not check the date and `Scenario::run` does: the
     // conservation identity is defined by the community's own contract, and the
     // day a network operator must make sharing possible is a different fact
-    // about a different party (D179).
+    // about a different party.
     let mut shared = Decimal::ZERO;
     let mut generated = Decimal::ZERO;
     let mut stranded_static = Decimal::ZERO;
@@ -884,7 +884,7 @@ fn every_asset_the_arbiter_moves_can_be_described_in_s2() {
 /// zeroed and the soiling set to one, which ran a *different* day: a roof 8,7 %
 /// cleaner, a January night five kelvin milder, no cloud variability at all. The
 /// difference between two different days was then published as the price of
-/// imperfect knowledge — "54 % of the headline saving is foresight" (D197).
+/// imperfect knowledge — "54 % of the headline saving is foresight".
 ///
 /// The giveaway is the assertion in the middle of this test. A forecast is
 /// something only the *managed* household makes, so a household with no planner
@@ -1087,11 +1087,11 @@ fn a_household_with_no_store_shares_a_reduction_that_arrives_off_the_grid() {
     );
 
     // Only that it is a price. `relief_eur_per_kwh` is the dual of the § 14a row
-    // in a linear program with every binary **pinned** (D42), and that method
+    // in a linear program with every binary **pinned**, and that method
     // cannot see relief whose value lies in changing a discrete decision — a car
     // that is off because `ev_on = 0` stays off, so relaxing the ceiling prices
     // at zero however much it is worth. A threshold on the magnitude measures
-    // the method rather than the household (R39).
+    // the method rather than the household.
     assert!(
         r.relief_eur_per_kwh >= 0.0,
         "a relief figure is a price and cannot be negative: {:.2} €/kWh",
@@ -1103,7 +1103,7 @@ fn a_household_with_no_store_shares_a_reduction_that_arrives_off_the_grid() {
     // where it is worth least" a decision rather than a sentence.
     //
     // **That they differ, not by how much.** Same pinned program as above, same
-    // weakness (R39, R15): the magnitude of a dual is a property of whichever
+    // weakness: the magnitude of a dual is a property of whichever
     // optimum the pins froze. A ratio above one is the claim that survives a
     // change of optimum, and the only one the guard's allocator consumes.
     assert!(
@@ -1515,7 +1515,7 @@ fn the_tight_evening_plans_against_three_futures_and_the_slack_night_does_not() 
 fn a_days_forecast_scores_are_one_episode_and_never_claim_calibration() {
     // Forecast error is correlated across a day, so ninety-six slots of one
     // Tuesday are one draw wearing ninety-six hats. The day scores its own
-    // forecasts and it may not call the result calibration — R22, and the reason
+    // forecasts and it may not call the result calibration — that is the reason
     // `Calibration` counts episodes as well as samples.
     let r = run(&Scenario::winter_with_grid_event(HouseholdConfig::default())).unwrap();
     assert!(
@@ -1545,7 +1545,7 @@ fn a_forty_two_c_community_moves_the_day_and_the_baseline_is_in_it_too() {
     // comparison. § 42c Abs. 4 Nr. 1 obliges a network operator to make sharing
     // possible from 1 June 2026, and every reference day is dated before it — so
     // a community on the January day would settle an allocation nobody would
-    // perform, which is what this test used to do and report (D179). The shift
+    // perform, which is what this test used to do and report. The shift
     // is whole weeks, so the weekday and therefore the load profile's day type
     // survive it, and the member outside a community is measured on the same
     // Thursday as the member inside one.
@@ -1819,7 +1819,7 @@ fn a_box_closes_its_day_from_what_it_wrote_down() {
     // only by `hemsd simulate`, so it had never seen a household. This is the
     // shape of what a box now queues at the end of a Berlin calendar day —
     // built by reading back the rows the control loop wrote, so a restart at
-    // half past eleven still reports the whole day (D116).
+    // half past eleven still reports the whole day.
     let path = std::env::temp_dir().join(format!(
         "hems-close-day-{}-{}.sqlite",
         std::process::id(),
@@ -1841,7 +1841,7 @@ fn a_box_closes_its_day_from_what_it_wrote_down() {
                 device_consumption: rust_decimal::Decimal::ZERO,
                 // The storage system, giving back something quite unlike the
                 // sun — so a report that read `Z2E¼` as production would fail
-                // here rather than quietly halving a household's roof (D124).
+                // here rather than quietly halving a household's roof.
                 device_generation: rust_decimal::Decimal::new(90, 2),
                 storage_consumption: None,
                 storage_generation: None,
@@ -1992,7 +1992,7 @@ fn an_autarky_premium_imports_less_and_one_day_cannot_price_it() {
     assert!(autarky.grid_event_respected);
 
     // What this day deliberately does **not** assert is what the premium cost,
-    // and the reason is D59's: the plan is optimised against a forecast and
+    // because the plan is optimised against a forecast and
     // measured against a realisation, so a different plan meets a different day.
     // Measured here the premium comes out **€1,46 better** on the ledger —
     // because it discharged the store harder (`stored_eur` €0,00 → €0,91) and
@@ -2123,7 +2123,7 @@ fn split_report_line(line: &str) -> (&str, &str) {
 /// configuration, no test can tell one from the other. And it commanded the
 /// heater unconditionally, so it reheated to `t_max_c` — the highest **safe**
 /// temperature, a scald bound an installer sets so nobody is burnt — where the
-/// household asks for `t_set_c` (D183).
+/// household asks for `t_set_c`.
 ///
 /// So this asserts by **moving the configuration**, which is the only thing a
 /// constant cannot follow.
@@ -2154,7 +2154,7 @@ fn the_baseline_household_heats_its_water_the_way_this_household_asked() {
     // toward its set point and is charged €1,19 for doing so where the 58 °C one
     // is charged €0,73. That artefact is worth more than the €0,36 of electricity
     // the set point actually costs, and with the battery in the same clamped
-    // quantity since D195 it is large enough to invert the total.
+    // quantity it is large enough to invert the total.
     //
     // It is *fair* — both households open in the same state, so it cancels in a
     // saving — but it is not the instrument for this claim. What the set point
@@ -2201,7 +2201,7 @@ fn the_baseline_household_heats_its_water_the_way_this_household_asked() {
 /// exercised the code that runs when a box knows nothing: no load profile, no
 /// correction its roof has earned, no session history. That is not an edge case,
 /// it is what every household gets on the day the installer leaves, and it lasts
-/// until the profile fills (D187).
+/// until the profile fills.
 ///
 /// What a cold box owes a household is a lawful plan, a delivered one, an
 /// honest account of how little it knows — and, since it leans on the synthetic
@@ -2257,7 +2257,7 @@ fn a_box_on_its_first_evening_is_lawful_and_honest_about_what_it_knows() {
     // 4. And it is **honest about knowing nothing**. This is the one that would
     //    otherwise rot: a cold box whose roof correction read like a learned one,
     //    or whose forecast scored as well as a warm box's, would be a box
-    //    reporting confidence it has not earned — R28's shape, one layer up.
+    //    reporting confidence it has not earned — a score that cannot fail, one layer up.
     assert!(
         (day.roof_correction - 1.0).abs() < 1e-9,
         "a roof nobody has metered cannot have earned a correction: {:.3}",
@@ -2365,7 +2365,7 @@ fn a_cold_box_that_overestimates_its_household_loses_less_than_one_that_underest
 ///
 /// It used to assert that the shortcut moved the winter day's *bill saving* by
 /// about a third — arXiv:2510.25373's mechanism, measured here at €0,93. That
-/// figure turned out to be an artefact of the batteryless baseline (D195): the
+/// figure turned out to be an artefact of the batteryless baseline: the
 /// household netting forgave was the unmanaged one, whose thermostat heat pump
 /// cycled under a producing roof with nothing to absorb the swing. Give that
 /// household the battery it actually owns and the swings go into the store
@@ -2432,7 +2432,7 @@ fn the_bill_is_what_a_two_register_meter_would_bill() {
 /// thing an idle store cannot have. Delete the baseline's battery and this goes
 /// to zero; leave it in and both households pay for the life they spend, which is
 /// what makes the remaining difference a difference of decisions rather than of
-/// equipment (D195).
+/// equipment.
 #[test]
 fn the_unmanaged_household_runs_the_battery_it_owns() {
     for (name, scenario) in [

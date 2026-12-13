@@ -353,7 +353,7 @@ mod tests {
         // `reference-household`, which is none of those. Every household would
         // get a Prometheus label of its own: a cardinality explosion
         // proportional to the fleet, and a household identifier in an endpoint
-        // that is scraped and kept for months (D163).
+        // that is scraped and kept for months.
         let app = Router::new().route(
             "/v1/sites/{site}/export",
             get(|| async { "everything, machine-readable, free" }),

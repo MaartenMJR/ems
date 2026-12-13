@@ -97,7 +97,7 @@ pub struct HeatPumpConfig {
     /// installations are since the GEG made a heat pump the default heating
     /// system in January 2026 — the hardware is a four-way valve and the KfW
     /// subsidy covers the function automatically — so this is a fact an installer
-    /// reads off the unit rather than a preference (D202).
+    /// reads off the unit rather than a preference.
     pub cooling_electrical: Option<Power>,
     /// How the unit takes instructions.
     ///
@@ -130,7 +130,7 @@ pub struct DhwConfig {
     /// Not a bound on the plan — the plan works between `t_min_c` and `t_max_c`
     /// and uses the tank as a store. This is what the household would have
     /// without a manager, so it is what the **baseline** is held at, and
-    /// therefore what the saving is measured against (D183).
+    /// therefore what the saving is measured against.
     pub t_set_c: f64,
     /// Highest safe temperature, °C — a scald bound, not a target.
     pub t_max_c: f64,
@@ -243,7 +243,7 @@ pub struct ConnectionConfig {
 /// size the arbiter decides for and `/v1/status` lists as undriven. An asset
 /// that exists carries its own facts, so "a battery with no capacity" is not
 /// representable — the same argument as `LoadKind::Shiftable` carrying its
-/// `Programme` (D54).
+/// `Programme`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HouseholdConfig {
     /// The name the household's fleet and its events know it by.
@@ -364,7 +364,7 @@ impl Default for HouseholdConfig {
                 // shape of an air-to-water unit, and the ordinary shape of a new
                 // German installation. It is what makes the June day a question
                 // about *control* rather than a fortnight of unavoidable
-                // discomfort the planner watches and pays for (D202).
+                // discomfort the planner watches and pays for.
                 cooling_electrical: Some(Power::from_kw(4.0)),
                 control: HeatPumpControl::PowerCeiling,
             }),
@@ -1010,7 +1010,7 @@ pub fn para51_missing(site: &Site) -> Option<String> {
 ///
 /// A shape rather than a recorded series, and deliberately: it is the reference
 /// *day*, and it has to be a pure function of the slot so the day still replays
-/// to the last cent (D23). A real box takes the real series from `tariffd`,
+/// to the last cent. A real box takes the real series from `tariffd`,
 /// which fetches it from Energy-Charts.
 #[must_use]
 pub fn german_grid_intensity(horizon: Horizon) -> BTreeMap<Slot, f64> {

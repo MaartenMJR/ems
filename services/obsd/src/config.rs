@@ -4,20 +4,20 @@
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Settings {
-    /// Shared daemon settings under `[service]` (D160).
+    /// Shared daemon settings under `[service]`.
     #[serde(default)]
     pub service: ems_service::Settings,
-    /// Retention window for each site's reports, in days (D157). Defaults to 60.
+    /// Retention window for each site's reports, in days. Defaults to 60.
     pub keep_days: usize,
-    /// PostgreSQL connection for household reports and compliance findings (D157).
+    /// PostgreSQL connection for household reports and compliance findings.
     #[serde(default)]
     pub database: ems_service::DbSettings,
     /// Seconds since the last report before a site is marked silent. Defaults to two days.
     pub silent_after_s: u64,
-    /// Signing keys indexed by household. Each key must belong to one site (D114).
+    /// Signing keys indexed by household. Each key must belong to one site.
     /// Configure both keys during rotation. An empty map disables ingestion.
     pub webhook_secrets: std::collections::BTreeMap<String, Vec<ems_service::Secret>>,
-    /// Households visible to each tenant. An operator with tenant `*` can read every site (D112).
+    /// Households visible to each tenant. An operator with tenant `*` can read every site.
     #[serde(default)]
     pub tenants: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// Site-specific tokens accepted only by the customer receipt endpoint.

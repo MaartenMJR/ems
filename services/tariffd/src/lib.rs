@@ -1,6 +1,6 @@
 //! `tariffd` — the fleet's price service.
 //!
-//! `ems-tariff::source` parses what the five published sources publish, and
+//! `ems-tariff::source` parses what the four published sources publish, and
 //! `ems-tariff::cache` decides what to do when two of them disagree. Both are
 //! pure functions and neither of them has ever made a request. This is the
 //! process that does.

@@ -51,7 +51,7 @@ pub struct State {
     ///
     /// Not one authority for the whole surface: every tool resolves the request
     /// that reached *it*, so this surface has exactly the reach of whoever is on
-    /// the other end of it (D111).
+    /// the other end of it.
     pub auth: ems_service::McpAuth,
 }
 
@@ -80,8 +80,7 @@ impl Handler {
     /// mounting over the same state was always for, and which an in-memory
     /// `Fleet` gave for free and a database has to be asked for once. The scope
     /// is a predicate here for the same reason it is there: an agent acting for
-    /// one tenant must not pull another tenant's rows through its request
-    /// (D111, D112).
+    /// one tenant must not pull another tenant's rows through its request.
     async fn fleet(&self, scope: &ems_service::SiteScope) -> Result<Fleet, McpError> {
         let since = crate::store::window_start(
             self.state.keep_days,
@@ -257,8 +256,7 @@ impl Handler {
     ///
     /// An aggregate is not any one household's data however wide that
     /// household's own reach, so this asks for the fleet capability by name
-    /// rather than inferring it from a site check that a `None` site would pass
-    /// (D112).
+    /// rather than inferring it from a site check that a `None` site would pass.
     fn fleet_caller(&self, parts: &Parts) -> Result<ems_service::Authority, McpError> {
         let caller = ems_service::mcp::caller(&self.state.auth, parts)?;
         if caller.may_read_the_fleet() {

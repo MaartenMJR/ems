@@ -10,7 +10,7 @@
       "url": "{{ section.permalink }}",
       "isPartOf": { "@id": "{{ config.base_url }}/#website" },
       "about": { "@id": "{{ config.base_url }}/#project" },
-      "inLanguage": "en"
+      "inLanguage": "{{ lang }}"
     },
     {
       "@type": "BreadcrumbList",
@@ -35,7 +35,7 @@
   <div class="manual-start">{{ section.content | safe }}</div>
   {% for g in config.extra.doc_groups %}
   <section class="guide-group" aria-labelledby="group-{{ loop.index }}">
-    <h2 id="group-{{ loop.index }}">{{ g }}</h2>
+    <h2 id="group-{{ loop.index }}">{{ trans(key=g, lang=lang) }}</h2>
     <ul class="guide-list">
       {% for page in section.pages %}{% if page.extra.group == g %}
       <li><a href="{{ page.permalink }}"><strong>{{ page.title }}</strong><span>{{ page.description }}</span></a></li>

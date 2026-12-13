@@ -3,7 +3,7 @@
 //! # Why this daemon needs a plan test and not only `histd`
 //!
 //! In `histd` a query that stops using its index is a settlement export getting
-//! slow. Here it is a **tenant boundary**. D112 says a scoped summary must be an
+//! slow. Here it is a **tenant boundary**. A scoped summary must be an
 //! aggregate over the households in scope rather than over the whole fleet
 //! narrowed afterwards, and the place that rule is actually enforced is the
 //! `WHERE` clause of one statement. A plan that moves the scope out of the
@@ -167,7 +167,7 @@ async fn a_serving_connection_replans_with_its_parameters() {
     // The belt to the store's braces. The scope is two statements rather than an
     // optional bound so that it does not *depend* on this — but `day >= $1` is
     // still a range whose selectivity a generic plan cannot see, and every other
-    // daemon in this workspace does depend on it (D161).
+    // daemon in this workspace does depend on it.
     let fixture = Postgres::start(obsd::store::MIGRATIONS).await;
     let client = fixture.db.get().await.expect("a connection");
     let mode: String = client

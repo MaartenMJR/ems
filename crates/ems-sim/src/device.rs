@@ -27,6 +27,17 @@ pub const PROPORTIONAL_LOSS: f64 = 0.02;
 /// meter included (*Stromspeicher-Inspektion 2026*, Bild 24).
 pub const STANDBY_W: f64 = 8.0;
 
+/// The shortest span the room left in a pack is spread over, in hours: one
+/// second.
+///
+/// The standby draw leaves a full pack a few milliwatt-hours of room between
+/// steps. Divided by the next step's length alone, a one-millisecond step
+/// that a fast Modbus poll makes would take that room at the full charge rate
+/// and report kilowatts into a full battery; spread over at least a second it
+/// reports the trickle it is. Steps of a second or longer are unchanged, and
+/// a pack still never takes more than the room it has.
+const ROOM_HORIZON_H: f64 = 1.0 / 3600.0;
+
 /// A stationary battery with efficiency, limits and a state of charge.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BatterySim {
@@ -134,7 +145,7 @@ impl BatterySim {
             let room = (ceiling - self.stored).max(Energy::ZERO);
             let max_by_room = Power::new(
                 room.get()
-                    / hours.max(1e-9)
+                    / hours.max(ROOM_HORIZON_H)
                     / (self.cell_efficiency * self.charge_conversion(wanted)),
             );
             let p = wanted.min(max_by_room);
@@ -356,7 +367,7 @@ impl ApplianceSim {
 /// the one-minute cadence the reference days run, a constant calibrated as "two
 /// seconds of settling" describes a machine that takes four minutes to obey a
 /// feed-in limit. A day at one cadence only says something about a box at
-/// another if the hardware is the same hardware (D140).
+/// another if the hardware is the same hardware.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PvSim {
     /// What the inverter is feeding in now, as a non-negative magnitude.
@@ -438,7 +449,7 @@ pub struct EvseSim {
     /// [`PvSim::settling`] gives: a dead time counted in ticks is a dead time
     /// whose length is decided by the caller's cadence, so the same charge point
     /// lost ten seconds of a session on a box and a whole minute on a reference
-    /// day (D140).
+    /// day.
     switch_remaining: Duration,
 }
 
@@ -826,7 +837,7 @@ impl BuildingSim {
         // its own. Leaving this out made the degraded mode — the box with its
         // planner switched off — sit through 9,6 K·h of overheating that the
         // same hardware unmanaged would have fixed, which is a simulator
-        // modelling a machine nobody sells (D202).
+        // modelling a machine nobody sells.
         //
         // The commanded value is still a *ceiling*: a § 14a reduction takes the
         // cooling away exactly as it takes the heating away.
@@ -899,8 +910,7 @@ impl BuildingSim {
     ///
     /// The free heat still arrives. That is the point of cooling in July: the
     /// sun through the glazing is what the compressor is fighting, and a
-    /// simulator that left it out would make cooling look far cheaper than it is
-    /// (D202).
+    /// simulator that left it out would make cooling look far cheaper than it is.
     pub fn step_cooling(
         &mut self,
         electrical: Power,
@@ -1096,6 +1106,18 @@ mod tests {
         let mut b = BatterySim::new(Energy::from_kwh(10.0), Power::from_kw(5.0));
         b.stored = b.capacity;
         assert!(b.step(Power::from_kw(5.0), QUARTER) < Power::new(1.0));
+    }
+
+    #[test]
+    fn a_full_battery_takes_the_same_trickle_however_short_the_step() {
+        let mut b = BatterySim::new(Energy::from_kwh(10.0), Power::from_kw(5.0));
+        b.stored = b.capacity;
+        // A second idle leaves the standby draw's worth of room; a poll a
+        // millisecond later must not see that room filled at the full rate.
+        b.step(Power::ZERO, Duration::seconds(1));
+        let taken = b.step(Power::from_kw(5.0), Duration::milliseconds(1));
+        assert!(taken < Power::new(STANDBY_W * 2.0), "took {taken:?}");
+        assert!(b.stored <= b.capacity);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //!
 //! # The backoff is per source, and it is capped
 //!
-//! One source being down is not five sources being down, so a failure slows
+//! One source being down is not every source being down, so a failure slows
 //! *that* source and leaves the others on their schedule. And the growth is
 //! bounded: a fleet of gateway boxes retrying a failed public API every fifteen
 //! seconds is a denial of service against somebody who is giving the data away,

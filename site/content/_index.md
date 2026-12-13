@@ -4,6 +4,125 @@ template = "index.html"
 description = "Open-source energy management for homes, buildings and industry in Germany. Applies § 14a EnWG limits, plans EV charging and storage, and runs locally."
 
 [extra]
+status = "<strong>Experimental</strong> · pre-1.0 · APIs can change between releases"
+headline = "Energy management for the <em>German grid.</em>"
+lead = "An open-source energy manager that charges the car, battery and hot water at the right hour and keeps to § 14a EnWG and § 9 EEG limits. For homes, buildings and industry, running locally."
+cta_primary = "Get started"
+cta_secondary = "Try the simulators"
+figure_alt = "At 17:30 the battery supplies the home during a grid reduction. Import reads 0.0 kW."
+figure_caption = "Household wall display during a simulated grid reduction"
+figure_label = "Explore the household gateway display"
+
+proof_label = "Checked on every build"
+proof_rules = "rules cited to their primary source"
+proof_tests = "tests in the workspace"
+proof_crates = "domain crates with no I/O, clock or unsafe code"
+proof_horizon = "hours planned ahead, in quarter hours"
+
+authority_title = "Who decides, in which order"
+authority_lead = "Three layers share control, and their order is fixed. A plan, a forecast, a cloud service or an AI model can never widen what the guard allows."
+authority_note = "No AI on the control path. A model may read, explain and propose; schedules and setpoints are computed deterministically on the gateway, and it keeps working when the internet is gone."
+authority_link = "How the edge architecture works"
+
+simulators_title = "Try it in the browser"
+simulators_lead = "Both simulators run the gateway’s own model, compiled to WebAssembly."
+
+systems_title = "Choose your edge system"
+fleet_label = "Fleet interfaces"
+
+protocols_title = "Speaks the protocols the German market uses"
+protocols_lead = "Read-only device profiles rest on the manufacturer’s documents. EEBUS is tested against simulated peers and evcc, and is not certified."
+protocols_link = "Devices and drivers"
+protocols_test = "Test any HEMS with emstest"
+
+faq_title = "Questions and answers"
+faq_link = "German grid rules explained"
+
+cta_title = "Run a household on your laptop"
+cta_text = "One command starts the household gateway against simulated devices. Open 127.0.0.1:8080 and compare two departure goals."
+cta_command = "cargo run -p hemsd -- demo"
+cta_docs = "Read the documentation"
+
+[[extra.authority]]
+name = "Guard"
+when = "every control tick"
+text = "Holds the hard limits: § 14a EnWG reductions, § 9 EEG feed-in caps, fuses and each device’s envelope."
+
+[[extra.authority]]
+name = "Arbiter"
+when = "about once a second"
+text = "Shares the power the guard allows among the wallbox, heat pump, battery and hot water."
+
+[[extra.authority]]
+name = "Planner"
+when = "as prices, forecasts and goals change"
+text = "Sets quarter-hour energy targets for the next 48 hours around prices, solar forecast and household goals such as a departure time."
+
+[[extra.systems]]
+name = "Home"
+tag = "HEMS"
+text = "Schedule EV charging, hot water and battery use around household goals, prices and grid limits. Inspect the meter at each quarter to see what the plan delivered."
+links = [
+  { label = "Read the household guide", path = "@/docs/household.md", anchor = "" },
+  { label = "Read a winter meter day", path = "@/docs/simulation.md", anchor = "read-a-winter-day-with-storage" },
+]
+
+[[extra.systems]]
+name = "Building"
+tag = "BEMS"
+text = "Compare two charging stations with the building’s feeder meter during a zone sensor fault, or explore how shared solar energy is allocated to tenants."
+links = [
+  { label = "Replay a building handover", path = "@/docs/simulation.md", anchor = "replay-a-building-handover" },
+  { label = "Explore tenant allocation", path = "@/docs/simulation.md", anchor = "compare-community-allocations" },
+]
+
+[[extra.systems]]
+name = "Industrial"
+tag = "CEMS"
+text = "Commission an OPC UA import meter, reconcile quarter-hour readings, or compare battery start times against a measured demand peak."
+links = [
+  { label = "Commission an OPC UA meter", path = "@/docs/devices.md", anchor = "commission-an-industrial-opc-ua-meter" },
+  { label = "Review a shift against its meter", path = "@/docs/simulation.md", anchor = "check-a-shift-against-its-meter" },
+]
+
+[[extra.fleet]]
+label = "Operator desk"
+path = "@/docs/services.md"
+anchor = "fleet-administration-and-monitoring"
+
+[[extra.fleet]]
+label = "Meter history"
+path = "@/docs/services.md"
+anchor = "investigate-meter-history"
+
+[[extra.fleet]]
+label = "Household portal"
+path = "@/docs/services.md"
+anchor = "household-departure-receipt"
+
+[[extra.protocols]]
+name = "EEBUS LPC / LPP"
+text = "§ 14a limits from the Steuerbox"
+
+[[extra.protocols]]
+name = "SunSpec Modbus"
+text = "Inverters, batteries and meters over TCP or RS-485"
+
+[[extra.protocols]]
+name = "S2"
+text = "Flexibility for external energy managers"
+
+[[extra.protocols]]
+name = "OCPP"
+text = "Charging-station limits in buildings"
+
+[[extra.protocols]]
+name = "M-Bus"
+text = "Wired heat meters"
+
+[[extra.protocols]]
+name = "OPC UA"
+text = "Industrial import meters"
 
 [[extra.faq]]
 q = "What is ems?"
@@ -15,7 +134,7 @@ a = "§ 14a EnWG lets the network operator limit the grid draw of controllable d
 
 [[extra.faq]]
 q = "Which inverters and devices can connect?"
-a = "The home gateway reads SunSpec inverters and meters over Modbus TCP or RS-485, KOSTAL PLENTICORE and Sungrow SH hybrid inverters through device profiles, and wired M-Bus heat meters. It connects to EEBUS devices and S2 energy managers. The profiles only read, and rest on the manufacturer’s documents. The industrial service reads OPC UA import registers. The building demo uses simulated equipment. EEBUS interoperability is tested with simulated peers, without certification."
+a = "The home gateway reads SunSpec inverters and meters over Modbus TCP or RS-485, KOSTAL PLENTICORE and Sungrow SH hybrid inverters through device profiles, and wired M-Bus heat meters. It connects to EEBUS devices and S2 energy managers. The profiles only read, and rest on the manufacturer’s documents. The industrial service reads OPC UA import registers. The building demo uses simulated equipment. EEBUS interoperability is tested against simulated peers and evcc; it is not certified."
 
 [[extra.faq]]
 q = "How does the household gateway use a Steuerbox?"
@@ -24,6 +143,10 @@ a = "The Steuerbox sends the network operator’s limit over EEBUS. The househol
 [[extra.faq]]
 q = "How do I test a home energy manager with ems?"
 a = "Install emstest with pip install emstest. It runs a simulated household (PV inverter, battery and grid meter over SunSpec Modbus TCP) and a § 14a Steuerbox that sends limits over EEBUS LPC. pytest then asserts what any HEMS does with them, ems's own gateway or another."
+
+[[extra.faq]]
+q = "Does ems work with evcc?"
+a = "emstest runs evcc in a container against its simulated household and Steuerbox. evcc 0.321.0 acknowledges a § 14a limit, brings its loadpoint under it within one control cycle, accepts the failsafe values and falls back to them when the box goes silent. The interoperability page shows each step."
 
 [[extra.faq]]
 q = "Can the household gateway work offline?"

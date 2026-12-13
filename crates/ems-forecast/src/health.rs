@@ -48,7 +48,7 @@
 //! safe way round for something whose only action is to send somebody to look —
 //! but it is why this figure must not be set beside a commercial monitoring
 //! product's PR as though they were the same measurement. Separating the two
-//! needs a neighbouring array, which is a **fleet** question (R38).
+//! needs a neighbouring array, which is a **fleet** question.
 //!
 //! # How it tells a fault from weather
 //!

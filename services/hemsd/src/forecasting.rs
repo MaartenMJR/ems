@@ -92,7 +92,7 @@ impl WeatherSpec {
     /// one, so `--perfect-foresight` ran a **different day** — a roof 8,7 %
     /// cleaner, a January night five kelvin milder, no cloud variability, an
     /// average household — and reported the difference as the price of
-    /// imperfect knowledge (D197). Two of those are not forecast error under
+    /// imperfect knowledge. Two of those are not forecast error under
     /// any reading: `temperature_swing_k` is in the forecast as well as in the
     /// realisation, so zeroing it removed no error and merely flattened the
     /// diurnal cycle; and `soiling` is a property of the roof that
@@ -322,9 +322,9 @@ pub struct Learned {
     /// Beside [`Learned::roof`] rather than inside it, because the two ask
     /// opposite questions of the same numbers: the corrector has to **follow**
     /// the array so the plan stays good, and this has to **notice it moving** so
-    /// the household finds out (D199). It is here rather than only on the
+    /// the household finds out. It is here rather than only on the
     /// running box because a module the reference days never reach is a module
-    /// whose KPI cannot move, which is R20 exactly — and D199's own monitor was
+    /// whose KPI cannot move, which is exactly the failure — and the roof monitor was
     /// built, wired into `hemsd run`, and never given a simulated day.
     pub health: ems_forecast::PlantHealth,
     /// How many days of history it rests on.
@@ -362,7 +362,7 @@ pub const WARM_UP_DAYS: usize = 42;
 ///
 /// `days` is how long it watched. **Zero is a box on its first evening** — no
 /// profile, no correction, no session history — which is hour one of every real
-/// installation and is a case worth running rather than assuming (D187).
+/// installation and is a case worth running rather than assuming.
 pub fn warm_up(
     days: usize,
     weather: &Weather,
@@ -423,7 +423,7 @@ pub fn warm_up(
         // `Weather::earlier` reseeds the realisation rather than stepping back
         // through a season — so the order they arrive in decides nothing, and a
         // trend is something no warm-up can contain. That is the honest limit of
-        // what a simulated baseline says about a real roof (R23).
+        // what a simulated baseline says about a real roof.
         let _ = learned.health.close_day();
     }
     learned
@@ -453,7 +453,7 @@ pub fn pv_forecast(
 ///
 /// One function because there are two callers and they disagreed once: the
 /// running box gated on `LoadProfile::is_empty` and the reference days did not,
-/// so the simulated first evening measured a path production never ran (D187).
+/// so the simulated first evening measured a path production never ran.
 ///
 /// With a `prior` — the synthetic load profile scaled to this household, see [`household_prior`]
 /// — every cell the household has not filled leans on the synthetic shape, and

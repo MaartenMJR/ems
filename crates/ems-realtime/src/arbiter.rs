@@ -328,7 +328,7 @@ pub struct Decision {
     /// falls behind by that much and compensates next slot, and the truth
     /// appears only at the meter. A household whose charge point is clipped in a
     /// third of its ticks has a wallbox the planner is modelling wrongly, and
-    /// nothing else would say so (D123).
+    /// nothing else would say so.
     pub clipped: BTreeMap<AssetId, Power>,
 }
 

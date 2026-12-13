@@ -200,6 +200,52 @@ def _ski(args: argparse.Namespace) -> int:
     return 0
 
 
+def _interop(args: argparse.Namespace) -> int:
+    from . import interop
+    from .errors import PeerFailed, PeerUnavailable
+    from .peers import PEERS, container_house
+
+    started = time.monotonic()
+    try:
+        with container_house(sun_kw=3, load_kw=1) as house, PEERS[args.peer](house) as peer:
+            stepping = time.monotonic()
+            record = interop.run(peer, house)
+            steps_s = time.monotonic() - stepping
+    except (PeerUnavailable, PeerFailed) as error:
+        print(f"emstest: {error}", file=sys.stderr)
+        return 1
+    print(record.markdown())
+    for result in record.results:
+        note = f"  ({result.note})" if result.note else ""
+        print(f"{result.step:>16}: {result.seconds:5.1f} s{note}", file=sys.stderr)
+    print(
+        f"{args.peer}: {steps_s:.0f} s of steps, {time.monotonic() - started:.0f} s in all",
+        file=sys.stderr,
+    )
+    if steps_s > interop.BUDGET_S:
+        print(
+            f"emstest: the steps took {steps_s:.0f} s, over the {interop.BUDGET_S} s budget",
+            file=sys.stderr,
+        )
+        return 1
+    for page in args.write or []:
+        interop.write(page, record)
+    stale = False
+    for page in args.check or []:
+        differences = interop.check(page, record)
+        if differences:
+            print(
+                f"emstest: {page} differs from this run of {args.peer}:\n"
+                + "\n".join(differences)
+                + f"\nrerun with --write {page} if the change is {args.peer}'s",
+                file=sys.stderr,
+            )
+            stale = True
+    if stale:
+        return 1
+    return 0 if record.passed else 1
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
         prog="emstest",
@@ -264,6 +310,26 @@ def parser() -> argparse.ArgumentParser:
         help="the box's identity file (default ~/.emstest/steuerbox.pem)",
     )
     ski.set_defaults(run=_ski)
+
+    interop = commands.add_parser(
+        "interop",
+        help="put a peer HEMS from its pinned image through the five LPC steps",
+        description="Start a peer HEMS in a container on a household and a Steuerbox, run "
+        "limit, acknowledgement, expiry, failsafe values and silence, and print the record.",
+    )
+    interop.add_argument("peer", choices=["evcc"], help="the HEMS to run")
+    out = interop.add_mutually_exclusive_group()
+    out.add_argument(
+        "--write", type=Path, nargs="+", metavar="PAGE", help="put the record into these pages"
+    )
+    out.add_argument(
+        "--check",
+        type=Path,
+        nargs="+",
+        metavar="PAGE",
+        help="fail when any of these pages records otherwise",
+    )
+    interop.set_defaults(run=_interop)
     return top
 
 

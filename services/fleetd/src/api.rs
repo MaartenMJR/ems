@@ -29,7 +29,7 @@ pub struct Fleet {
     /// The half of the registry that has to outlive the process.
     ///
     /// A pool handle, cheap to clone, and shared — which is what lets a second
-    /// replica serve the same enrolments (D156).
+    /// replica serve the same enrolments.
     store: Store,
 }
 

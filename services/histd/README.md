@@ -1,8 +1,8 @@
 # histd
 
-The fleet historian stores 15-minute meter registers and § 14a control events in PostgreSQL. A network operator can retrieve evidence of the limit it sent and how the site responded. A household can also export its data and settle its declared MiSpeL storage option.
+The fleet historian stores 15-minute meter registers and § 14a control events in PostgreSQL. A network operator can retrieve evidence (Nachweis) of the limit it sent and how the site responded. A household can export its data under the EU Data Act and settle its declared MiSpeL option, the Bundesnetzagentur's accounting for a battery that charges from both solar and the grid.
 
-The following site routes start with `/v1/sites/{site}` and require a bearer credential authorized for that site.
+The following site routes start with `/v1/sites/{site}` and require a bearer credential authorised for that site.
 
 | Route | Use |
 |---|---|

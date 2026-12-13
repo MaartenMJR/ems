@@ -233,7 +233,7 @@ impl Modul3Eligibility {
 /// three working prices and the **source document** into this shape. What makes
 /// transcribing safe rather than a second way to be wrong is that both
 /// consumers refuse a transcription that breaks the Anwendungshilfe
-/// ([`Modul3Calendar::assess`]) before anything is priced on it (D126).
+/// ([`Modul3Calendar::assess`]) before anything is priced on it.
 ///
 /// One shape, two writers: `hemsd` takes it as `[tariff.modul3]` for one
 /// household, and `tariffd` takes a list of them — one per Netzbetreiber — for

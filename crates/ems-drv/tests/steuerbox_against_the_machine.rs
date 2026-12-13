@@ -8,7 +8,7 @@
 //!
 //! The translation from the simulator's vocabulary to the driver's is one line
 //! per command, which is the whole of what a simulator owes a state machine it
-//! is not a copy of (D186).
+//! is not a copy of.
 
 #![cfg(feature = "eebus")]
 

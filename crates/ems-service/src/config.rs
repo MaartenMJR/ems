@@ -103,7 +103,7 @@ pub struct Settings {
     /// How this daemon's **outbound** calls are made — timeouts, and where the
     /// TLS trust anchors come from.
     ///
-    /// In the shared table rather than in each daemon's own, for D160's reason:
+    /// In the shared table rather than in each daemon's own, for one reason:
     /// an operator who has written it for one has written it for all of them.
     /// It is inert for a daemon that never reaches out, and there are two of
     /// those.

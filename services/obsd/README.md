@@ -1,6 +1,6 @@
 # obsd
 
-Collects signed household day reports and serves fleet summaries. Grid-limit breaches retain the site and date.
+The fleet's report collector: it receives each household gateway's signed day report and serves fleet summaries to operators and to `agentd`. A grid-limit breach keeps its site and date.
 
 | Endpoint | Result |
 |---|---|
@@ -11,12 +11,12 @@ Collects signed household day reports and serves fleet summaries. Grid-limit bre
 
 Submissions use the Standard Webhooks SDK and its five-minute replay window. Each site needs a distinct `whsec_<standard Base64>` key shared with its gateway. Generate 32 random bytes per key (the accepted range is 24–64 bytes). Add a second key for that site during rotation. Configure site secrets and report retention in [obsd.example.toml](obsd.example.toml). [Fleet services guide](https://hupe1980.github.io/ems/docs/services/)
 
-## Household departure receipt
+## Household reads
 
-The [customer portal](../portald/README.md) presents daily energy history and departure receipts. Configure a separate server-side credential per household in `[customer_tokens]`. Both reads resolve the site from that credential.
+The [household portal](../portald/README.md) reads daily energy history from `GET /v1/me/history` and the latest departure receipt from `GET /v1/me/departure`. Configure a separate server-side credential per household in `[customer_tokens]`; each read resolves the site from that credential.
 
-The gateway sends a signed CloudEvent to `POST /v1/departures`. Customers can read the same evidence as JSON at `GET /v1/me/departure` with their household bearer. The credential identifies the site. An empty receipt returns HTTP 204. The collector keeps the latest departure per site.
+The gateway sends a departure receipt as a signed CloudEvent to `POST /v1/departures`. The collector keeps the latest one per site, and an empty receipt returns HTTP 204.
 
-## License
+## Licence
 
 MIT OR Apache-2.0

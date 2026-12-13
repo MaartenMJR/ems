@@ -1,22 +1,22 @@
 <article id="peak-challenge" class="peak">
   <header>
-    <p class="peak-context">Industrial shift simulation</p>
-    {% if embedded %}<h2>Can you hold the peak?</h2>{% else %}<h1>Can you hold the peak?</h1>{% endif %}
-    <p>Five minutes left. Use a <span id="peak-capacity">120 kW</span> battery to keep the site’s quarter-hour average at or below <strong id="peak-target">1,100 kW</strong>.</p>
+    <p class="peak-context">{{ trans(key="peak_context", lang=lang) }}</p>
+    {% if embedded %}<h2>{{ trans(key="peak_title", lang=lang) }}</h2>{% else %}<h1>{{ trans(key="peak_title", lang=lang) }}</h1>{% endif %}
+    <p>{{ trans(key="peak_lead", lang=lang) | safe }}</p>
   </header>
 
   <div id="peak-controls" class="peak-console" hidden>
     <fieldset class="peak-decision">
-      <legend>Choose a battery start time</legend>
+      <legend>{{ trans(key="peak_choose", lang=lang) }}</legend>
       <div class="peak-buttons">
-        <button type="button" data-choice="0" aria-pressed="false">Start now</button>
-        <button type="button" data-choice="1" aria-pressed="false">Wait two minutes</button>
+        <button type="button" data-choice="0" aria-pressed="false">{{ trans(key="peak_now", lang=lang) }}</button>
+        <button type="button" data-choice="1" aria-pressed="false">{{ trans(key="peak_wait", lang=lang) }}</button>
       </div>
     </fieldset>
 
     <div class="peak-projection">
       <div class="peak-timing">
-        <span>Quarter-hour dispatch</span>
+        <span>{{ trans(key="peak_dispatch", lang=lang) }}</span>
         <ol aria-hidden="true">
           {% for minute in range(start=0, end=15) %}<li data-elapsed="{{ minute }}"></li>{% endfor %}
         </ol>
@@ -24,22 +24,22 @@
         <p id="peak-window"></p>
       </div>
       <div id="peak-result" aria-live="polite" aria-atomic="true">
-        <span class="peak-label">Projected quarter-hour mean</span>
+        <span class="peak-label">{{ trans(key="peak_mean", lang=lang) }}</span>
         <p id="peak-mean">—</p>
         <p id="peak-verdict"></p>
         <p id="peak-equation"></p>
       </div>
     </div>
     <div id="peak-reveal" hidden>
-      <button type="button" class="peak-disclosure" aria-expanded="false" aria-controls="peak-meter">Reveal the meter close</button>
+      <button type="button" class="peak-disclosure" aria-expanded="false" aria-controls="peak-meter">{{ trans(key="peak_reveal", lang=lang) }}</button>
       <p id="peak-meter" hidden></p>
     </div>
   </div>
   <details id="peak-example">
-    <summary>View the worked example</summary>
-    <p id="peak-unavailable" hidden>The interactive model couldn’t load. Both dispatch choices are shown below.</p>
+    <summary>{{ trans(key="sim_example", lang=lang) }}</summary>
+    <p id="peak-unavailable" hidden>{{ trans(key="peak_failed", lang=lang) }}</p>
     {{ scenario.content | safe }}
   </details>
-  <p class="peak-guide"><a href="{{ get_url(path='@/docs/simulation.md') }}#replay-an-industrial-shift">Run the full industrial shift locally →</a></p>
+  <p class="peak-guide"><a href="{{ get_url(path='@/docs/simulation.md', lang=lang) }}#replay-an-industrial-shift">{{ trans(key="peak_guide", lang=lang) }}</a></p>
 </article>
 <script type="module" src="{{ get_url(path='peak/challenge.js') }}"></script>

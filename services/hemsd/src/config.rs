@@ -99,7 +99,7 @@ pub struct Settings {
     ///
     /// It is a **separate** store from `store_path` and holds no settlement
     /// quantity — a series field is an `f64` and a MiSpeL register is an exact
-    /// decimal (D168).
+    /// decimal.
     #[serde(default)]
     pub series: Option<SeriesSettings>,
 }
@@ -293,7 +293,7 @@ impl RiskSettings {
 /// What a household is willing to pay to avoid a kilogram of carbon dioxide and
 /// a kilowatt-hour off the grid.
 ///
-/// **Prices, not an objective switch**, and that is D15: an enum of goals —
+/// **Prices, not an objective switch**, because an enum of goals —
 /// cost, carbon, self-sufficiency — replaces the energy price with grams while
 /// leaving battery wear, comfort and curtailment in euros, so the plan minimises
 /// a sum of two currencies and behaves only because the two happen to be numbers
@@ -777,8 +777,7 @@ pub struct SiteSettings {
     /// reads off the nameplate, and a box that assumed one would either leave a
     /// household sweltering with the hardware to fix it or plan cooling a unit
     /// cannot deliver. Zero by default, which is the safe direction — the box
-    /// endures what it could have fixed rather than commanding what is not there
-    /// (D202).
+    /// endures what it could have fixed rather than commanding what is not there.
     #[serde(default)]
     pub heat_pump_cooling_kw: f64,
     /// How the heat pump takes instructions.
@@ -814,7 +813,7 @@ pub struct SiteSettings {
     /// and below and uses the tank as a store. It is what this household would
     /// have with no energy manager at all, so it is what the **baseline** is
     /// held at — and therefore what the saving on the report is measured
-    /// against (D183).
+    /// against.
     #[serde(default = "default_dhw_t_set_c")]
     pub dhw_t_set_c: f64,
     /// Highest safe water temperature, °C — a scald bound, not a target.
@@ -2762,7 +2761,7 @@ asset = "netzanschluss"
         }
         // The planner's names come from the same facts, so an absent asset is
         // never *named* either — naming one emits a zero-pinned envelope the
-        // arbiter obeys as an instruction (D96).
+        // arbiter obeys as an instruction.
         assert!(household.names.battery.is_none());
         assert!(household.names.evse.is_none());
         // What is left is the load, the connection-point meter, and the

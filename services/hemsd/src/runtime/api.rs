@@ -326,7 +326,7 @@ pub struct StatusBody {
     /// The consumption side of the same honesty: a silent controllable device is
     /// taken to be drawing its nameplate power, which is the safe answer and an
     /// expensive one — every watt of it is § 14a budget spent on a device that
-    /// may be doing nothing. `assumed_available` is the generation side (R20).
+    /// may be doing nothing. `assumed_available` is the generation side.
     pub assumed_nominal: Vec<String>,
     /// Devices that answered their last setpoint and did not act on it, with
     /// what they said about it.
@@ -350,7 +350,7 @@ pub struct StatusBody {
     /// because it is the one fault a household can *act* on — the others here
     /// are for an installer — and because the box is otherwise the last thing
     /// that would notice: its own forecast corrector is built to learn a lower
-    /// roof and carry on planning well (D199).
+    /// roof and carry on planning well.
     #[schemars(schema_with = "crate::openapi::roof_health")]
     pub roof_health: Option<ems_forecast::Health>,
     /// The § 14a ceiling in force, kW.
@@ -399,13 +399,13 @@ pub struct StatusBody {
 /// The question `[A1 8.4]` cannot answer. What the operator publishes is a
 /// monthly aggregate over a whole Netzbereich with no timestamps in it, so the
 /// only record of when this connection was reduced is the one the box keeps for
-/// `[A1 7.2]` anyway. Reported, and deliberately not planned against (D129).
+/// `[A1 7.2]` anyway. Reported, and deliberately not planned against.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct ExposureBody {
     /// How many days of record the figures are drawn from.
     ///
     /// The denominator, on the page. A share whose denominator is invisible
-    /// cannot be checked, which is R28.
+    /// cannot be checked.
     pub days_of_record: i64,
     /// Hours the household was reduced for, over that record.
     pub hours_reduced: f64,
@@ -580,12 +580,12 @@ async fn no_such_route() -> (axum::http::StatusCode, &'static str) {
 
 /// The energy managers this household has connected.
 ///
-/// The § 14a side has had this since D102: a Steuerbox is trusted by SKI, shown
+/// The § 14a side has had this from the start: a Steuerbox is trusted by SKI, shown
 /// on a screen and forgotten from one. A Customer Energy Manager drives the same
 /// house through `/s2/{asset}` and, until now, held the household's *own*
 /// credential — so a household could see that something was driving its battery
 /// and not what, and could withdraw one only by rotating the token every other
-/// surface uses (D188).
+/// surface uses.
 async fn list_managers(
     State(local): State<Local>,
 ) -> Result<Json<Vec<crate::runtime::access::Manager>>, StatusCode> {

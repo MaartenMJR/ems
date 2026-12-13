@@ -5,7 +5,7 @@
 //! one-second history, `/v1/overrides` decides what the arbiter wants, and
 //! `/s2/{asset}` lets an external energy manager drive the house. Every one of
 //! them authenticates its caller through `ems_service::auth`, the same model
-//! the fleet daemons use (D108, D112).
+//! the fleet daemons use.
 //!
 //! # A token the box issues itself
 //!
@@ -206,7 +206,7 @@ impl LocalAccess {
     }
 
     /// Keep the store, so a manager connected on a running box survives a
-    /// restart — the same reason the EEBUS trust store is kept (D102).
+    /// restart — the same reason the EEBUS trust store is kept.
     #[must_use]
     pub fn remembering(mut self, store: Option<Arc<tokio::sync::Mutex<Store>>>) -> Self {
         self.store = store;
@@ -381,7 +381,7 @@ impl LocalAccess {
 /// the shape rather than the convenience. `obsd` served its fleet summary — which
 /// names every household that failed to respect a network operator's reduction —
 /// to any valid credential, because four call sites each spelled the test
-/// themselves and one spelled it wrong (D112). A route added to this box
+/// themselves and one spelled it wrong. A route added to this box
 /// tomorrow cannot forget a layer it never had to remember.
 ///
 /// Every failure is one status. Which it was — no header, a malformed one, a

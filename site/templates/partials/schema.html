@@ -1,4 +1,5 @@
 {# Shared project and site identity. Templates can append page-specific JSON-LD nodes. #}
+{%- set site_desc = trans(key="site_description", lang=lang) %}
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -7,8 +8,8 @@
       "@type": "SoftwareSourceCode",
       "@id": "{{ config.base_url }}/#project",
       "name": "{{ config.title }}",
-      "description": {{ config.description | json_encode | safe }},
-      "url": "{{ get_url(path='@/_index.md') }}",
+      "description": {{ site_desc | json_encode | safe }},
+      "url": "{{ get_url(path='@/_index.md', lang=lang) }}",
       "image": "{{ get_url(path='og.png') }}",
       "codeRepository": "{{ config.extra.repository }}",
       "programmingLanguage": "Rust",
@@ -18,10 +19,10 @@
     {
       "@type": "WebSite",
       "@id": "{{ config.base_url }}/#website",
-      "url": "{{ get_url(path='@/_index.md') }}",
+      "url": "{{ get_url(path='@/_index.md', lang=lang) }}",
       "name": "{{ config.title }}",
-      "description": {{ config.description | json_encode | safe }},
-      "inLanguage": "en"
+      "description": {{ site_desc | json_encode | safe }},
+      "inLanguage": "{{ lang }}"
     }{{ extra | default(value="") | safe }}
   ]
 }

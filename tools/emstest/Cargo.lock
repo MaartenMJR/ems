@@ -307,9 +307,9 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "eebus"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1728e454151b35ea295332adecced1f64a19cb732dad900b6abe05e5d86630ef"
+checksum = "c5feeea86156e5836cab7318307118f418a0ccfdee8ec24077d88a43a77e0973"
 dependencies = [
  "futures-util",
  "pem",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "ems-core"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "metering",
  "serde",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "ems-drv"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "ems-core",
  "modbus-kit",
@@ -351,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "ems-sim"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "ems-core",
  "time",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "emstest-native"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "eebus",
  "ems-core",

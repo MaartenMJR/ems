@@ -2,7 +2,7 @@
 //!
 //! PostgreSQL, through the pool [`ems_service::db`] builds: a fleet's writes do
 //! not queue behind one lock, the service can run more than one replica, and a
-//! settlement quantity is a `NUMERIC` the database adds up itself (D156). The
+//! settlement quantity is a `NUMERIC` the database adds up itself. The
 //! schema is `migrations/0001_schema.sql`.
 
 use ems_core::prelude::{GuardRule, Power, Slot};
@@ -131,7 +131,7 @@ impl From<deadpool_postgres::PoolError> for StoreError {
 ///
 /// A handle onto the pool, cheap to clone, with no writer to serialise behind —
 /// so a fleet's forwarded evidence does not queue on the path a Nachweis is
-/// built from (D156).
+/// built from.
 #[derive(Debug, Clone)]
 pub struct Store {
     db: Db,
@@ -1491,7 +1491,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_fleet_writes_at_once_rather_than_behind_one_lock() {
-        // The architectural reason for the change (D156). Under SQLite every
+        // The architectural reason for the change. Under SQLite every
         // household's forwarded evidence went through one `Arc<Mutex<Store>>`
         // because there is one write lock; here the writes are concurrent, and
         // this fails if a future refactor puts a mutex back in front of them.

@@ -55,8 +55,7 @@ pub struct AssetTarget {
     /// no mode beside it will heat the house, and the meter cannot tell the two
     /// apart afterwards. The planner is the only layer that knows which it meant
     /// — it decided the direction from the comfort band and the weather — so the
-    /// mode travels with the setpoint rather than being inferred downstream
-    /// (D202).
+    /// mode travels with the setpoint rather than being inferred downstream.
     #[cfg_attr(feature = "serde", serde(default))]
     pub mode: ThermalMode,
     /// The average power the plan intends, load convention.

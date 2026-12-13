@@ -63,7 +63,7 @@ pub struct ForecastScores {
 /// borrowed from the stores, charge delivered past what was asked for — and the
 /// baseline is a counterfactual that has to be re-run. A box on a wall meters
 /// its energies and its compliance and reports those; it does not publish a
-/// figure about its own product that no meter saw (D116).
+/// figure about its own product that no meter saw.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
@@ -82,7 +82,7 @@ pub struct Economics {
 /// `import + max(0, production − export)` — everything drawn from the grid, plus
 /// everything produced that did not leave. It lives here because there are two
 /// callers and a fleet averages both: two arithmetics would be a mean over two
-/// different questions (D125).
+/// different questions.
 ///
 /// It counts a store's **round-trip losses** as consumption. Energy that went
 /// into a battery and came back smaller is on both sides of the fraction,
@@ -206,7 +206,7 @@ pub struct DayKpis {
     /// `None` is a day nobody scored, and it is **not** a day that scored zero.
     /// A fleet merges these as episodes, so a box that reported an unmeasured
     /// coverage as `0.0` would drag every calibration figure toward zero while
-    /// looking like it had contributed a measurement (D116).
+    /// looking like it had contributed a measurement.
     #[cfg_attr(feature = "serde", serde(default))]
     pub forecast: Option<ForecastScores>,
     /// Whether the planner was shown the weather in advance.
@@ -346,7 +346,7 @@ pub struct Summary {
     /// A baseline is what the day would have cost with no energy manager, and it
     /// is a counterfactual: only a simulator can re-run a day as an unmanaged
     /// house. So a box on a wall reports none, and every day from real hardware
-    /// lands here (D116).
+    /// lands here.
     ///
     /// Reported rather than hidden, because `measured_days` silently excluding
     /// most of the fleet is exactly the shape of a number that reads as a
@@ -365,7 +365,7 @@ pub struct Summary {
     /// is a counterfactual and needs a baseline; how much of its own electricity
     /// a household made is three meter readings, and every box reports them. The
     /// two were shared, and the consequence was that a fleet of real boxes —
-    /// which never carry economics (D116) — reported nought (D127).
+    /// which never carry economics — reported nought.
     pub self_sufficiency: f64,
 
     /// **Every** day a network operator's instruction was not respected.

@@ -8,7 +8,7 @@
 //! # Confidentiality
 //!
 //! `https` anywhere, plain `http` only to a loopback address, **refused** rather
-//! than warned about (D85): a warning on a box nobody is watching is a warning
+//! than warned about: a warning on a box nobody is watching is a warning
 //! nobody reads. [`confidential`] is called on every configured endpoint at
 //! start-up, so a deployment that would send a household's day — or a credential
 //! that reads every household's — across a network in the clear does not come up.
@@ -17,7 +17,7 @@
 //!
 //! `reqwest` 0.13 verifies with `rustls-platform-verifier` and offers no way to
 //! install a compiled-in root list, so where the anchors come from is a
-//! deployment's decision and [`TlsRoots`] is where it is written down (D171).
+//! deployment's decision and [`TlsRoots`] is where it is written down.
 //! [`TlsRoots::Platform`] suits a daemon calling the open web and makes the
 //! image's trust store a packaging requirement; [`TlsRoots::Pinned`] suits a box
 //! that talks only to its own fleet, and *replaces* the platform roots rather
@@ -41,7 +41,7 @@ pub enum HttpError {
     /// clear.
     ///
     /// Refused rather than warned about: a warning on a box nobody is watching
-    /// is a warning nobody reads (D85).
+    /// is a warning nobody reads.
     #[error(
         "{endpoint:?} is not confidential — `https` anywhere, plain `http` only to a \
          loopback address, and this is neither"
@@ -216,7 +216,7 @@ pub fn client_builder(
 /// Whether an endpoint keeps what is sent to it confidential in transit.
 ///
 /// `https` anywhere, plain `http` only to a loopback address. Anything else is
-/// **refused** rather than warned about (D85): a warning on a box nobody is
+/// **refused** rather than warned about: a warning on a box nobody is
 /// watching is a warning nobody reads.
 ///
 /// Called on every configured endpoint at start-up rather than on every request,

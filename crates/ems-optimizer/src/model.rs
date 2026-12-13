@@ -629,7 +629,7 @@ pub struct DhwModel {
     /// existed, and the reference tank's own set point is two thirds: 45 °C
     /// lowest acceptable, 55 °C set, 60 °C highest safe. So the household the
     /// saving was measured against held its water hotter than the household
-    /// actually asks for, and the difference was credited to the manager (D183).
+    /// actually asks for, and the difference was credited to the manager.
     pub thermostat_set: Energy,
     /// What a kilowatt-hour of hot water the household asked for and did not get
     /// is worth avoiding, €/kWh.
@@ -671,7 +671,7 @@ impl DhwModel {
             standing_loss: Power::new(45.0),
             // Deliberately *not* the reference household's two thirds: a
             // stand-in that happened to equal the real value is one no test
-            // could tell apart from a configuration that had been read (D183).
+            // could tell apart from a configuration that had been read.
             thermostat_set: capacity * 0.85,
             shortfall_eur_per_kwh: 3.0,
         }
@@ -866,7 +866,7 @@ pub struct PlanningLimits {
 /// *spends* the surplus and a device the ceiling *binds* carry the same `+1` on
 /// the same row; on a winter evening the row is `Σ SteuVE − b⁻ ≤ ceiling`, and a
 /// 3 kW heat pump no operator may reduce charged against it leaves the house
-/// colder than the Festlegung asks for (D121).
+/// colder than the Festlegung asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SteuVeDevices {

@@ -1,6 +1,8 @@
 # agentd
 
-Read-only fleet advice. Each review uses one snapshot from `obsd` and journals its input. Specialists can read fleet summaries and records. They have no device-control or household export permission.
+Read-only advice for a fleet operator: patterns across many households that no single exact check shows, such as whether one cause accounts for most of a week's § 14a breaches. Each review reads one snapshot from `obsd`. The specialists are deterministic functions; every run, its input, its answer and every effect go into an append-only, hash-chained journal, so a finding can be replayed exactly.
+
+Advice is a type nothing in ems consumes. A specialist's authority is derived from agentd's own and cannot widen: it can read fleet summaries and records, and it has no device-control, household-write or household-export permission.
 
 | Specialist | Findings |
 |---|---|
@@ -20,6 +22,12 @@ Reading the queue requires `hems.fleet.read`. [Configuration example](agentd.exa
 $ just agent-demo
 ```
 
+[Agents guide](https://hupe1980.github.io/ems/docs/agents/)
+
 ## Golden run
 
-`tests/golden/review.jsonl` is a review journal recorded by an earlier build, and `review.expected.json` holds the answers it gave. `cargo test -p agentd --test review golden` replays the journal strictly with today's code and requires the same answers. A changed effect is a divergence, and a changed finding names its run. After an intended change, re-record both with `AGENTD_BLESS_GOLDEN=1 cargo test -p agentd --test review golden` and review the diff.
+`tests/golden/review.jsonl` is a recorded review journal with the answer each run gave. `cargo test -p agentd --test review golden` replays it strictly against the current code: a changed effect is a divergence, and a changed answer fails with its run and the first differing JSON pointer. After an intended change, re-record it with `AGENTD_BLESS_GOLDEN=1 cargo test -p agentd --test review golden` and review the diff.
+
+## Licence
+
+MIT OR Apache-2.0

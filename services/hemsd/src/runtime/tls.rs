@@ -5,7 +5,7 @@
 //! and an S2 manager will not send one at all — S2 Connect forbids S2 over an
 //! unencrypted channel, and `s2-kit` refuses to. So the box serves HTTPS with a
 //! certificate it issues itself and **keeps**, for the reason it keeps its SHIP
-//! identity (D215): the fingerprint is what a browser or a manager pins at
+//! identity: the fingerprint is what a browser or a manager pins at
 //! commissioning, and one that changed on every start would be a stranger
 //! after every reboot.
 //!

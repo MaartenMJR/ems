@@ -67,6 +67,6 @@ ems-drv = { path = ".", features = ["modbus", "testing"] }
 serde_json = { workspace = true }
 # The simulated Steuerbox, so the ways an operator's box goes wrong are driven
 # against the machine a real box runs rather than against a second one written
-# to be driven by it (D186). A dev-dependency and acyclic: `ems-sim` knows
+# to be driven by it. A dev-dependency and acyclic: `ems-sim` knows
 # nothing about drivers, which is what lets it simulate the other side.
 ems-sim   = { workspace = true }

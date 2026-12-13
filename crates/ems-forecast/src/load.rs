@@ -231,7 +231,7 @@ impl LoadProfile {
     /// 07:15, and the profile already holds it. A quarter hour seen on no day at
     /// all falls back to the household's overall median, widened further. Only a
     /// profile with **no history whatsoever** returns zero, which its caller is
-    /// supposed to have excluded with [`LoadProfile::is_empty`] (D145).
+    /// supposed to have excluded with [`LoadProfile::is_empty`].
     #[must_use]
     fn seasonal_naive_at(&self, slot: Slot) -> Band {
         let quarter = slot.index_in_local_day();

@@ -43,7 +43,7 @@ pub struct State {
     pub registry: Arc<RwLock<Registry>>,
     /// How long a box may be quiet before it is worth naming.
     pub silent_after: time::Duration,
-    /// How each caller is authorised. See `ems_service::mcp` and D111.
+    /// How each caller is authorised. See `ems_service::mcp`.
     pub auth: ems_service::McpAuth,
 }
 
@@ -99,7 +99,7 @@ impl Handler {
             .states()
             .into_iter()
             // Scoped, so a shared deployment does not answer one tenant with
-            // another's households (D112).
+            // another's households.
             .filter(|b| caller.may_read(&b.site))
             .map(|b| {
                 let silent = b
@@ -219,8 +219,7 @@ impl Handler {
     ///
     /// An aggregate is not any one household's data however wide that
     /// household's own reach, so this asks for the fleet capability by name
-    /// rather than inferring it from a site check that a `None` site would pass
-    /// (D112).
+    /// rather than inferring it from a site check that a `None` site would pass.
     fn fleet_caller(&self, parts: &Parts) -> Result<ems_service::Authority, McpError> {
         let caller = ems_service::mcp::caller(&self.state.auth, parts)?;
         if caller.may_read_the_fleet() {

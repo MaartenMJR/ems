@@ -34,8 +34,8 @@ pub const SLOTS_PER_DAY: usize = 96;
 /// watt-hours over a slot.
 ///
 /// Derived from [`SLOT`] rather than written as `0,25`, because a rate written
-/// per tick is correct at exactly one cadence and silently wrong at every other
-/// (D140), and four different crates were each carrying their own copy of this
+/// per tick is correct at exactly one cadence and silently wrong at every other,
+/// and four different crates were each carrying their own copy of this
 /// quarter. It is the same argument this module is here to make: nothing may
 /// disagree about what a quarter hour is, and a literal in another crate is a
 /// second opinion waiting to be right about the wrong thing.

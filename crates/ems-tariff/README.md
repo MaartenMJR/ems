@@ -1,6 +1,6 @@
 # ems-tariff
 
-Build a household’s import and feed-in prices for each quarter hour. The stack keeps wholesale energy, supplier charges, grid fees, levies and tax separately so the planner and bill can use the same inputs.
+Build a household’s import and feed-in prices for each quarter hour. Wholesale energy, supplier charges, grid fees, levies and tax stay separate, so the planner and the bill use the same inputs. Modul 1, 2 and 3 are the § 14a EnWG grid-fee reductions a household with a controllable device chooses between.
 
 - Money uses decimal cents per kWh. § 51 EEG follows the raw spot price, kept beside the retail one, and the version of the rule that governs the roof (`Para51`). Where that is unknown, a negative quarter hour has no feed-in price.
 - The Modul 1, 2 and 3 comparison uses the household’s meter history. The Modul 2 break-even result is an annual energy threshold.
@@ -20,6 +20,6 @@ $ cargo add ems-tariff
 API reference on [docs.rs](https://docs.rs/ems-tariff); the design is explained in
 [Tariffs and prices](https://hupe1980.github.io/ems/docs/tariffs/).
 
-## License
+## Licence
 
 MIT OR Apache-2.0

@@ -8,7 +8,7 @@
 //! per-event trigger would be ten thousand reviews a day on a fleet of ten
 //! thousand households, each reading the whole window to reach very nearly the
 //! previous answer. The trigger is a **cadence**, and what a run reads is stated
-//! by [`SPECIALISTS`] (D170).
+//! by [`SPECIALISTS`].
 //!
 //! # One read, every specialist
 //!
@@ -19,7 +19,7 @@
 //! asking `obsd` what it says now.
 //!
 //! It is labelled [`Tainted::from_source`] rather than trusted, because it
-//! crossed a socket. Nothing here acts on it (D118), but a plane that recorded
+//! crossed a socket. Nothing here acts on it, but a plane that recorded
 //! fleet data as operator-vouched would be a plane whose labels mean nothing.
 
 use std::collections::BTreeMap;
@@ -81,7 +81,7 @@ pub struct Reviewed {
     /// `Display` already wrote (`run_01J8Z…`) — and two things change here: a
     /// replay parses nothing, and a run identifier that is not one cannot be
     /// constructed. This type's own test used to build `run: "r".into()`, which
-    /// is not a run and which no reader would have caught (D177).
+    /// is not a run and which no reader would have caught.
     pub run: RunId,
     /// When the review ran.
     #[serde(with = "time::serde::rfc3339")]
@@ -255,7 +255,7 @@ pub async fn run_specialists(
 ///
 /// **Vital.** A plane whose review loop has died goes on serving whatever it
 /// found last, dated, to an operator who has no way to tell — which is the
-/// failure `Health::vital` exists for (D132, D146). A round that could not read
+/// failure `Health::vital` exists for. A round that could not read
 /// the window marks the upstream *degraded* with the instant it was last good,
 /// so a readiness body says how old the answer is rather than merely that
 /// something is wrong.

@@ -14,9 +14,9 @@
 //!
 //! A key-value store with ordered ranges, which is what this record always was:
 //! it has **no joins**, its only aggregates are the backlog's counts, and every
-//! ordering is on the natural key (D169). What SQL bought it was a way to lose a
+//! ordering is on the natural key. What SQL bought it was a way to lose a
 //! field — `Z3V¼`/`Z3E¼` existed in `QuarterHour`, had no column, and were
-//! dropped through four layers while everything compiled (D165). A
+//! dropped through four layers while everything compiled. A
 //! `TableDefinition` over a serde document cannot do that: the value *is* the
 //! type, and adding a field to it cannot lose one.
 //!
@@ -75,7 +75,7 @@ const SCHEMA: u64 = 1;
 //
 // Values are `serde_json` documents of the types this workspace already
 // exchanges, so a field added to one of them travels without a schema change —
-// which is the whole reason this is not a column list (D165, D169).
+// which is the whole reason this is not a column list.
 
 /// `"schema"`, and the two counters that hand out row identifiers.
 const META: TableDefinition<&str, u64> = TableDefinition::new("meta");
@@ -359,7 +359,7 @@ pub struct OutboundEvent {
 /// battery's discharge and the subtraction floors at zero.
 ///
 /// The absence of a production meter is `None` rather than zero: a box with none
-/// has not measured a dark roof (D124).
+/// has not measured a dark roof.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Recorded {
     /// The registers a settlement is computed from.
@@ -630,7 +630,7 @@ impl Store {
 
     /// The certificate and key the box serves HTTPS with, if it has made one.
     ///
-    /// Kept for the reason the SHIP identity is (D215): its fingerprint is what
+    /// Kept for the reason the SHIP identity is: its fingerprint is what
     /// a household's browser or an S2 manager pins at commissioning, and one
     /// that changed on every start would be a stranger after every reboot.
     ///
@@ -2075,7 +2075,7 @@ mod tests {
         assert_eq!(store.eebus_failsafe("consumption").unwrap(), None);
         // The credentials go too. A box that changed hands carrying these would
         // let whoever held them read the new household's electricity, and let
-        // the previous household's aggregator go on driving its battery (D188).
+        // the previous household's aggregator go on driving its battery.
         assert_eq!(store.api_token().unwrap(), None);
         assert_eq!(store.managers().unwrap(), []);
         assert_eq!(store.closed_days().unwrap(), []);

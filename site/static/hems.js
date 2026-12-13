@@ -2,6 +2,21 @@
   "use strict";
 
   var root = document.documentElement;
+  // Interface strings follow the page's language; content is translated in Zola.
+  var DE = root.lang === "de";
+  var TEXT = DE ? {
+    light: "hell", dark: "dunkel", system: "System",
+    copy: "Kopieren", copied: "Kopiert", copyFailed: "Kopieren nicht möglich",
+    none: "Keine passende Anleitung", failed: "Suche nicht verfügbar. Die Anleitungen stehen unten.",
+    first: function (n, of) { return "Die ersten " + n + " von " + of + " Treffern"; },
+    count: function (n) { return n + (n === 1 ? " Treffer" : " Treffer"); }
+  } : {
+    light: "light", dark: "dark", system: "system",
+    copy: "Copy", copied: "Copied", copyFailed: "Copy unavailable",
+    none: "No matching guides", failed: "Search unavailable. Browse the guides below.",
+    first: function (n, of) { return "Showing the first " + n + " of " + of + " results"; },
+    count: function (n) { return n + (n === 1 ? " result" : " results"); }
+  };
   var LABEL = { light: "☀", dark: "☾", system: "◐" };
   var ORDER = ["system", "light", "dark"];
 
@@ -24,8 +39,9 @@
     var btn = document.getElementById("theme-toggle");
     if (btn) {
       btn.textContent = LABEL[choice];
-      btn.setAttribute("aria-label", "Colour theme: " + choice);
-      btn.title = "Colour theme: " + choice;
+      var name = (btn.dataset.label || "Colour theme") + ": " + TEXT[choice];
+      btn.setAttribute("aria-label", name);
+      btn.title = name;
     }
     document.dispatchEvent(new CustomEvent("hems:theme", { detail: choice }));
   }
@@ -64,15 +80,15 @@
       var btn = document.createElement("button");
       btn.className = "copy-btn";
       btn.type = "button";
-      btn.textContent = "Copy";
+      btn.textContent = TEXT.copy;
       btn.addEventListener("click", function () {
         var text = code.textContent.replace(/^\$ /gm, "");
         navigator.clipboard.writeText(text).then(function () {
-          btn.textContent = "Copied";
+          btn.textContent = TEXT.copied;
         }, function () {
-          btn.textContent = "Copy unavailable";
+          btn.textContent = TEXT.copyFailed;
         }).finally(function () {
-          setTimeout(function () { btn.textContent = "Copy"; }, 1400);
+          setTimeout(function () { btn.textContent = TEXT.copy; }, 1400);
         });
       });
       pre.appendChild(btn);
@@ -135,7 +151,7 @@
           bool: "AND", expand: true,
           fields: { title: { boost: 3 }, description: { boost: 2 }, body: { boost: 1 } }
         });
-        if (!hits.length) return message("No matching guides");
+        if (!hits.length) return message(TEXT.none);
 
         const results = hits.slice(0, 8).map(hit => {
           const doc = index.documentStore.getDoc(hit.ref);
@@ -152,11 +168,11 @@
         });
         list.replaceChildren(...results);
         status.textContent = hits.length > results.length
-          ? "Showing the first " + results.length + " of " + hits.length + " results"
-          : hits.length + (hits.length === 1 ? " result" : " results");
+          ? TEXT.first(results.length, hits.length)
+          : TEXT.count(hits.length);
       } catch {
         if (input.value.trim() === term && box.contains(document.activeElement)) {
-          message("Search unavailable. Browse the guides below.");
+          message(TEXT.failed);
         }
       }
     }

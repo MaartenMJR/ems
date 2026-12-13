@@ -8,7 +8,7 @@ errors, which is the distinction a reader of a red run needs first.
 
 from __future__ import annotations
 
-__all__ = ["HemsError", "LimitRefused", "NoAnswer", "NotConnected"]
+__all__ = ["HemsError", "LimitRefused", "NoAnswer", "NotConnected", "PeerFailed", "PeerUnavailable"]
 
 
 class HemsError(AssertionError):
@@ -40,3 +40,14 @@ class NoAnswer(HemsError):
 
 class NotConnected(HemsError):
     """The box has no SHIP session with a Controllable System to write to."""
+
+
+class PeerUnavailable(RuntimeError):
+    """A peer HEMS cannot run here: no container runtime, or no image.
+
+    The pytest fixture turns this into a skip with the message as its reason.
+    """
+
+
+class PeerFailed(RuntimeError):
+    """A peer HEMS did not come up. The message ends with its last log lines."""

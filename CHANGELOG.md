@@ -7,6 +7,26 @@ break anything, and says so here.
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-13
+
+### Added
+
+- `emstest interop evcc` and `just emstest-evcc`: evcc, pinned by digest, runs in a container in front of the simulated household and Steuerbox through five steps (limit, acknowledgement, expiry, failsafe values, a silent box). The [interoperability page](https://hupe1980.github.io/ems/docs/interop/) shows the result, and CI fails when evcc stops matching it. The `evcc` pytest fixture runs with `EMSTEST_PEERS=evcc`.
+- The documentation site in German at `/de/`, with `hreflang` links between the two editions and a language switch. `llms.txt` is generated from the pages and lists both.
+- The landing page shows the figures the build checks, the order of authority (guard, arbiter, planner) and the protocols ems speaks.
+
+### Changed
+
+- Code comments no longer cite internal decision labels, and `cargo xtask check-notes` fails on one.
+- `eebus` 0.18 and `flexibility` 0.8. `Steuerbox.failsafe()` no longer needs a `limit()` first: without an acknowledged limit the box writes the one it holds, then the values. A changed value held by LPC's five minutes raises `ValueError` saying when it goes out, rather than timing out.
+- `eeg` 0.5: the § 9 cap of a plant commissioned in 2023 to 2026 comes from `eeg::Plant::feed_in_cap`. A plant from 2027 keeps the 60 % of the law in force and gets no § 51 answer until the EEG 2027 is promulgated; `eeg` 0.5 would answer from the bill.
+- `agentplane` 0.63: a strict replay compares the answer itself, so agentd's golden run is the journal alone, re-recorded with the answers in it.
+- A SunSpec device without `manage_storage` names the setting when a command for it is refused.
+
+### Fixed
+
+- The simulated battery no longer reports kilowatts of charging into a full pack on a millisecond step, which let a HEMS see headroom that was not there.
+
 ## [0.18.0] — 2026-12-13
 
 ### Breaking changes
@@ -556,7 +576,9 @@ hardware.
 - `rmcp` 3.11 (RUSTSEC-2026-0457, -0461) and `ctutils` 0.4.8 (RUSTSEC-2026-0385).
 - Every override and S2 instruction is logged with the credential that made it.
 
-[Unreleased]: https://github.com/hupe1980/ems/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/hupe1980/ems/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/hupe1980/ems/compare/v0.18.0...v0.19.0
+[0.18.0]: https://github.com/hupe1980/ems/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/hupe1980/ems/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/hupe1980/ems/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/hupe1980/ems/compare/v0.14.0...v0.15.0

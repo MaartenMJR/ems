@@ -133,7 +133,7 @@ mod carbon_wire {
     /// The carbon curve is a `BTreeMap<Slot, f64>`, and a map **key** is the one
     /// shape this workspace has already been caught by.
     ///
-    /// D98's defect was exactly this: a `BTreeMap<(DayType, u32), _>` is
+    /// The learned-model store's defect was exactly this: a `BTreeMap<(DayType, u32), _>` is
     /// something JSON cannot express as a key, so the derive compiled, every
     /// other format accepted it, and the one a box actually stores in failed at
     /// run time with no symptom but a model that never improved.

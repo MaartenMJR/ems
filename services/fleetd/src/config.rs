@@ -46,7 +46,7 @@ pub struct Settings {
     /// The shared daemon settings — `[service]` in the file.
     ///
     /// A **table** rather than a flattened set of top-level keys, so every
-    /// daemon in this workspace is configured the same way (D160): an operator
+    /// daemon in this workspace is configured the same way: an operator
     /// who has written `[service] listen = …` for one has written it for all of
     /// them. The environment override is unaffected either way — it goes through
     /// `AsMut<Settings>` rather than through the file's shape.
@@ -83,7 +83,7 @@ pub struct Settings {
     /// households here, and an operator credential names the tenant it belongs
     /// to. A single-tenant deployment leaves this empty and writes
     /// `tenant = "*"` on its credential, which is the same reach stated out
-    /// loud rather than arrived at by omission (D112).
+    /// loud rather than arrived at by omission.
     #[serde(default)]
     pub tenants: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
     /// The operator credentials, each scoped to a tenant.
@@ -99,7 +99,7 @@ pub struct Settings {
     ///
     /// PostgreSQL rather than a file, because this is the daemon a box talks to
     /// **first**: it has to stay up while another is deployed, which needs a
-    /// second replica, which needs a database two processes can share (D156).
+    /// second replica, which needs a database two processes can share.
     /// It is also what makes the single-use enrolment single-use across the
     /// whole service rather than per replica.
     #[serde(default)]

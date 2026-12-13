@@ -253,14 +253,14 @@ impl Manager {
     ///
     /// The whole value of driving a real CEM. A rule-numbered refusal or warning
     /// against one of this box's own messages is a defect in this product, and it
-    /// is one that "the far end did not crash" would never have found (R32).
+    /// is one that "the far end did not crash" would never have found.
     ///
     /// There is no allowlist. Every rule in the catalogue is a failure here with
     /// no way to opt out, which is what makes the check mean anything: the one
     /// disagreement this workspace ever had — `S2-RMD-003`, whether a battery may
     /// be storage, load *and* generator for electricity — was settled by the
     /// standard's own `maxItems: 3` on `roles`, and the rule was narrowed to the
-    /// `(role, commodity)` pair rather than tolerated here (D201).
+    /// `(role, commodity)` pair rather than tolerated here.
     fn assert_clean(&self) {
         for event in &self.seen {
             let (what, report) = match event {
@@ -604,7 +604,7 @@ async fn a_manager_is_told_when_the_grid_overrides_its_instruction() {
 /// handler, so what this asserts is the assembly: every surface `main` puts up,
 /// refused without a token and answered with one. A route added tomorrow is
 /// covered by a decision nobody has to remember to repeat — which is the defect
-/// `obsd` shipped when four call sites each spelled the test themselves (D112).
+/// `obsd` shipped when four call sites each spelled the test themselves.
 ///
 /// The § 14a properties never depended on this: everything both surfaces produce
 /// is a *desire* the guard narrows. What depended on it is a household's
@@ -684,7 +684,7 @@ async fn the_box_answers_nothing_about_a_household_without_its_credential() {
 /// trusted by SKI, shown on a screen and forgotten from one. A Customer Energy
 /// Manager drove the same house holding the household's *own* credential, so a
 /// household could see that something was driving its battery and not what — and
-/// could revoke it only by rotating the token every other surface uses (D188).
+/// could revoke it only by rotating the token every other surface uses.
 ///
 /// Four claims, and the last is the one that makes it a revocation rather than a
 /// label: the credential stops working, and the household's own does not.
@@ -791,7 +791,7 @@ async fn a_manager_is_named_and_can_be_withdrawn() {
 /// one-second series says when they showered, cooked and went away. It is the
 /// one capability a manager's credential does not carry — and a capability that
 /// is granted and never checked is the defect this workspace keeps finding, so
-/// this is the check (D188).
+/// this is the check.
 #[tokio::test]
 async fn a_manager_may_drive_the_house_and_not_read_its_life() {
     let (address, _cem, site, access) = a_box_with_its_access().await;
@@ -984,7 +984,7 @@ async fn a_manager_cannot_decide_who_else_may_act_on_the_box() {
 /// `execution_time` means "when to start; in the past means as soon as
 /// possible", so a time in the future is a schedule. A Resource Manager that
 /// acts on receipt fires an aggregator's whole day at once, on every household
-/// at once (D212). Not checkable from a message: it is a **session** behaviour,
+/// at once. Not checkable from a message: it is a **session** behaviour,
 /// and a test that sets the execution time to `now` cannot tell the two
 /// behaviours apart.
 #[tokio::test]
@@ -1040,8 +1040,7 @@ async fn an_instruction_for_later_does_not_move_the_household_now() {
 /// A **state** rather than a capability — "to be used if no control type is or
 /// has been selected" — and how an aggregator finishes a dispatch window without
 /// dropping the connection it still wants the measurements on. The hold has to
-/// go at once, because a manager's instruction ranks above the box's own plan
-/// (D213).
+/// go at once, because a manager's instruction ranks above the box's own plan.
 #[tokio::test]
 async fn a_manager_that_stops_driving_stops_being_obeyed() {
     let (address, cem, site) = a_box_that_can_be_managed().await;

@@ -44,6 +44,6 @@ let day = Event::<serde_json::Value>::parse(&body, SITE_DAY_CLOSED)?;
 
 A type whose `data` follows a contract this catalogue does not own is a `RoleEvent`, declared by the service that sends it. Enable `serde` for the typed `departure::SimulatedDeparture` payload, and `schemars` for its JSON Schema. Without features the MSRV is 1.85; with them it is that of `time`.
 
-## License
+## Licence
 
 MIT OR Apache-2.0

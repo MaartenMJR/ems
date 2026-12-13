@@ -72,7 +72,7 @@ impl DeliveryError {
 /// builds a runtime of its own, which **panics on drop** inside an asynchronous
 /// context. This was that panic: `hemsd simulate --report-to` reported the day
 /// and then died before the process could exit cleanly, and `just fleet-demo`
-/// printed a summary with no sites in it (D115).
+/// printed a summary with no sites in it.
 ///
 /// # Errors
 /// Anything `reqwest` could not do: a name that does not resolve, a refused
@@ -102,7 +102,7 @@ pub async fn post_event(
 ///
 /// [`ems_service::http::confidential`], re-exported so the box's own call sites
 /// read the same as everybody else's. The rule — `https` anywhere, plain `http`
-/// only to a loopback address, refused rather than warned about (D85) — moved to
+/// only to a loopback address, refused rather than warned about — moved to
 /// the shared shell when it turned out that of the seven places this workspace
 /// builds an outbound client, exactly **one** was checking it.
 pub use ems_service::http::confidential as is_confidential;

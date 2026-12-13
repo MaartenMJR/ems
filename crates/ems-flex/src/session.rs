@@ -61,7 +61,7 @@
 //!
 //! # What this deliberately does not do
 //!
-//! It does not *obey* (D143). A decoded instruction becomes a [`SessionEvent`],
+//! It does not *obey*. A decoded instruction becomes a [`SessionEvent`],
 //! and what happens to it is the arbiter's decision: a CEM is one more voice with an
 //! opinion about a device, and it ranks below the guard exactly as the planner
 //! does. An S2 session that wrote setpoints straight to hardware would be a
@@ -185,7 +185,7 @@ pub enum SessionEvent {
     ///
     /// Reported rather than swallowed, because a CEM's instruction ranks **above
     /// the box's own plan**: a resource that stays selected after its manager let
-    /// go is a household obeying somebody who has stopped asking (D213).
+    /// go is a household obeying somebody who has stopped asking.
     Released,
     /// The protocol said something worth a log line and nothing more: a refused
     /// or unanswered message of ours, or a peer's message accepted with warnings.
@@ -255,7 +255,7 @@ pub struct Session {
 /// S2's data model says of `execution_time`: *"When to start. In the past means
 /// as soon as possible."* So an instruction is a **schedule**, which s2-kit keeps
 /// (`RmConfig::scheduling`), and a Resource Manager that acted on receipt would
-/// fire a manager's whole day at once (D212).
+/// fire a manager's whole day at once.
 ///
 /// A manager scheduling a day of quarter hours needs ninety-six; one that has
 /// lost track of what it has sent must not be able to exhaust a gateway box's
@@ -1267,7 +1267,7 @@ mod tests {
     /// `execution_time` is "when to start; in the past means as soon as
     /// possible", so a time in the future is a schedule rather than a
     /// suggestion. A test that sets it to the session's own `now` cannot tell
-    /// the two behaviours apart (D212).
+    /// the two behaviours apart.
     #[test]
     fn an_instruction_for_later_is_not_carried_out_now() {
         let (mut session, description) = battery_session();

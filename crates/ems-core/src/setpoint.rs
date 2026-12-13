@@ -456,7 +456,7 @@ mod tests {
     /// Every variant, not a representative one, and the value compared rather
     /// than the tag: a round-trip test that fills the fields it cares about and
     /// asserts the ones it filled is how two settlement registers once went
-    /// missing from both stores at once (D165).
+    /// missing from both stores at once.
     #[test]
     fn every_reason_variant_survives_a_round_trip() {
         let slot = Slot::containing(datetime!(2026-01-15 12:00:00 UTC));

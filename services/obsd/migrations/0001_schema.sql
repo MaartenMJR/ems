@@ -1,7 +1,7 @@
 -- obsd — every box's day, and what the fleet says about them.
 --
 -- The fleet view's answers outlive the process that accepted them, and are the
--- same from either replica behind a load balancer (D157). A box reports a day
+-- same from either replica behind a load balancer. A box reports a day
 -- once and does not keep the CloudEvent, so a report this service loses is lost
 -- — including the named list of households that did not respect a network
 -- operator's reduction, which is the one thing it exists to produce.

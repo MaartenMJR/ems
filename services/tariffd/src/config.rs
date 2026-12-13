@@ -67,7 +67,7 @@ impl Endpoint {
 pub struct Settings {
     /// The shared daemon settings.
     /// A **table** rather than a flattened set of top-level keys, so every
-    /// daemon in this workspace is configured the same way (D160). The
+    /// daemon in this workspace is configured the same way. The
     /// environment override is unaffected — it goes through `AsMut<Settings>`
     /// rather than through the file's shape.
     #[serde(default)]
@@ -105,7 +105,7 @@ pub struct Settings {
     /// Every entry is checked against the BDEW Anwendungshilfe at start-up and
     /// a violation **refuses to start** the daemon: a fleet serving windows
     /// nobody may sell is a whole Netzgebiet of households priced against a
-    /// tariff nobody may be billed on, which is worse than one box (D126). A
+    /// tariff nobody may be billed on, which is worse than one box. A
     /// `source` is required for the same reason it is under `run --check` —
     /// when a household queries a bill, the first question is which document
     /// said so.

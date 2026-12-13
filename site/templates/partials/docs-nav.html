@@ -1,9 +1,9 @@
-{% set docs = get_section(path="docs/_index.md") %}
-<nav class="docs-nav" aria-label="Documentation">
+{% if lang == config.default_language %}{% set docs = get_section(path="docs/_index.md") %}{% else %}{% set docs = get_section(path="docs/_index." ~ lang ~ ".md") %}{% endif %}
+<nav class="docs-nav" aria-label="{{ trans(key="nav_docs", lang=lang) }}">
   {% include "partials/search.html" %}
-  <p class="group-title"><a href="{{ docs.permalink }}"{% if here == docs.path %} aria-current="page"{% endif %}>Documentation</a></p>
+  <p class="group-title"><a href="{{ docs.permalink }}"{% if here == docs.path %} aria-current="page"{% endif %}>{{ trans(key="nav_docs", lang=lang) }}</a></p>
   {% for g in config.extra.doc_groups %}
-  <p class="nav-group">{{ g }}</p>
+  <p class="nav-group">{{ trans(key=g, lang=lang) }}</p>
   <ol>
     {% for p in docs.pages %}{% if p.extra.group == g %}
     <li>

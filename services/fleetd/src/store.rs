@@ -23,10 +23,10 @@
 //!
 //! # Why PostgreSQL for something this small
 //!
-//! It is a handful of rows per box, and the old argument for SQLite (D87) was
+//! It is a handful of rows per box, and the old argument for SQLite was
 //! exactly that: an enrolment is a few hundred bytes written once in a box's
 //! life. What that argument left out is that **size is not why a fleet service
-//! needs a server** (D156). `fleetd` is the daemon a box talks to first, so it
+//! needs a server**. `fleetd` is the daemon a box talks to first, so it
 //! is the one that must be up while another is being deployed — and a service
 //! whose state is a file on one node cannot run a second replica, cannot fail
 //! over, and cannot be upgraded without every box in the field losing the

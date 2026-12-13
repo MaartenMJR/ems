@@ -86,10 +86,12 @@ def test_the_hems_can_dial_the_box():
 def test_failsafe_values_are_answered(hems):
     with et.Steuerbox(trust=hems.ski) as box:
         box.connect(hems.address)
-        with pytest.raises(ValueError, match="acknowledged a limit"):
-            box.failsafe(4.2, duration=7200)
-        box.clear()
-        box.failsafe(4.2, duration=7200)
+        # The peer starts at 4.2 kW for 2 h; 5 kW is a value it does not hold.
+        # The box writes the limit it holds first (§2.11), then the values.
+        box.failsafe(5.0, duration=7200)
+        box.failsafe(5.0, duration=7200)  # held already: not written again
+        with pytest.raises(ValueError, match="once every 5 minutes"):
+            box.failsafe(3.0, duration=7200)
         with pytest.raises(ValueError, match="2 and 24 hours"):
             box.failsafe(4.2, duration=60)
 

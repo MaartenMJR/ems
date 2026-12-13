@@ -1,21 +1,32 @@
 # bemsd
 
+Building energy management on a shared grid connection, shown on synthetic data. bemsd replays what a building operator needs to check when charging stations, heating and an energy-sharing community draw on one connection: whether a requested reduction was delivered, how much capacity heating keeps, and how a community's generation is allocated.
+
+bemsd is a demonstration. It serves read-only replays on loopback and controls no device.
+
+```sh
+cargo run -p bemsd -- demo                         # charging and heating, port 8081
+cargo run -p bemsd -- community --viewer member-a  # community allocation, port 8083
+```
+
 ## Replay a charging reduction
 
-`cargo run -p bemsd -- demo` starts two simulated stations and a charging management system on loopback. They exchange OCPP 1.6J messages over WebSockets before the handover opens. [Open the 24 kW request](http://127.0.0.1:8081/?case=delayed-arrival&moment=requested) and use **Weiter** to step through the incident. At 09:12:15 the bank’s delivery is unconfirmed. At handover both station totals are available. West-02 measured at 09:12:15 and its reading arrived at 09:13:20. **Zurück** restores the evidence available at the deadline.
+`demo` starts two simulated charging stations and a charging management system on loopback; they exchange OCPP 1.6J messages over WebSockets. [Open the 24 kW request](http://127.0.0.1:8081/?case=delayed-arrival&moment=requested) and step through the incident with **Weiter** and **Zurück**. Each step shows what was known at that moment: which station's reading had arrived, and whether the bank's delivery was confirmed by the deadline.
 
-[Replay a station restart](http://127.0.0.1:8081/?case=station-rejoin&moment=deadline). West-02 disconnects while West-01 continues reporting. Step through reconnection and the buffered reading. At 09:13:30 MEZ the first fresh pair totals 26 kW against the original 24 kW request. Rewind to see what was known at the deadline.
-
-**Nachweis je Ladestation** gives each station’s profile response, power and receipt time. Choose **Beispielfall wechseln** for a 26 kW exceedance, a stale reading or an incomplete bank. The [JSON view](http://127.0.0.1:8081/v1/demo/building?case=delayed-arrival&moment=deadline) accepts the same case and moment. Omitting the moment selects handover.
+[Replay a station restart](http://127.0.0.1:8081/?case=station-rejoin&moment=deadline) to follow one station disconnecting, reconnecting and delivering its buffered reading. **Nachweis je Ladestation** gives each station's profile response, power and receipt time, and **Beispielfall wechseln** switches to an exceedance, a stale reading or an incomplete bank. The [JSON view](http://127.0.0.1:8081/v1/demo/building?case=delayed-arrival&moment=deadline) takes the same `case` and `moment`; without a moment it selects the handover.
 
 ## Heating reserve
 
-Open [Heizreserve](http://127.0.0.1:8081/comfort) in the running demo. At 21.5 °C the bank can draw 24 kW. When the simulated BACnet point flags a fault at the same temperature, the bank retains 6 kW for heating. After 30 seconds without valid evidence, the limit stays at 18 kW. Each row includes both stations’ measured total and the age of the last reliable reading. [JSON receipt](http://127.0.0.1:8081/v1/demo/building/comfort)
+Open [Heizreserve](http://127.0.0.1:8081/comfort) in the running demo. A simulated BACnet zone sensor decides how much of the connection the charging bank may draw: with a valid reading the bank gets its full share, with a sensor fault part of it is kept back for heating, and without valid evidence the reserve holds. Each row shows both stations' measured total and the age of the last reliable reading. [JSON receipt](http://127.0.0.1:8081/v1/demo/building/comfort)
 
-In the sensor fault case, open **KNX-Zähler am Ladeabgang vergleichen**. The feeder can corroborate the 18 kW station total, read 4 kW higher, or have an expired observation. The comparison leaves the charging limit at 18 kW.
+In the sensor-fault case, **KNX-Zähler am Ladeabgang vergleichen** compares the station total with a KNX feeder meter that agrees, reads higher or has expired. The comparison does not change the charging limit.
 
 ## Community allocation
 
-Run `cargo run -p bemsd -- community --viewer member-a`. Open [the member view](http://127.0.0.1:8083/) and enter the temporary login printed in the terminal. Choose the second 02:00 interval (+01:00) to see the member’s share. Restart with `--viewer coordinator` to compare both keys. Of the same 10 kWh supply, the static key leaves 3 kWh and the cascading key allocates all 10. Select **Messlücke** to see the final allocation held until the second meter reading arrives. The [JSON view](http://127.0.0.1:8083/v1/demo/community?case=cascading) uses the same credential and allocation.
+`community` replays an energy-sharing community under § 42c EnWG for one signed-in viewer (`member-a`, `member-b`, `coordinator` or `former-member`). Open [the member view](http://127.0.0.1:8083/) and enter the temporary login printed in the terminal. The coordinator view compares a static and a cascading allocation key on the same supply; **Messlücke** shows the final allocation held until a missing meter reading arrives, and **Welche Messung entscheidet?** shows which reading settles it. The [JSON view](http://127.0.0.1:8083/v1/demo/community?case=cascading) uses the same credential.
 
-In the coordinator view, choose **Welche Messung entscheidet?** to reveal either reading in the second 02:00 quarter. A’s 2 kWh proves at least 3 kWh remain under the static key. B alone leaves full allocation possible. Both readings close the allocation.
+[Getting started](https://hupe1980.github.io/ems/docs/getting-started/) · [Demo API](https://hupe1980.github.io/ems/docs/api/#building-demo)
+
+## Licence
+
+MIT OR Apache-2.0

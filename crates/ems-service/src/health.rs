@@ -166,8 +166,7 @@ impl Health {
     ///
     /// `cargo xtask check-vital` fails the build on a daemon that spawns a
     /// background loop without this, because three of them did for months after
-    /// D132 was written and the symptom of each was a green liveness probe
-    /// (D146).
+    /// vital tasks were introduced and the symptom of each was a green liveness probe.
     pub fn vital<F>(
         &self,
         name: &'static str,

@@ -1,6 +1,6 @@
 +++
 title = "German grid rules"
-description = "How the gateway applies § 14a EnWG and § 9 EEG limits, prices feed-in under § 51 EEG, records reductions and accounts for MiSpeL and shared energy."
+description = "How ems applies § 14a EnWG dimming and § 9 EEG feed-in caps, prices § 51 EEG negative hours, records reductions, and handles MiSpeL and § 42c sharing."
 weight = 6
 
 [extra]
@@ -8,35 +8,38 @@ meta_title = "§ 14a EnWG and § 9 EEG in an energy manager"
 group = "Control and metering"
 +++
 
-The household guard applies the limits for the installed site. Inputs include equipment ratings, commissioning dates, metering and control status, and current network operator instructions. The building and industrial demos have their own meter and tariff assumptions.
+ems enforces the German grid rules for a household in its guard, the part of the gateway that checks every command on every tick: the § 14a EnWG minimum power when the network operator dims controllable devices, the § 9 EEG feed-in cap, the house fuse and each device's limits. It also prices feed-in under § 51 EEG, records each reduction as evidence, and accounts for MiSpeL storage and § 42c energy sharing. The guard works from the site's declared equipment, commissioning dates, metering and control status, and the operator's current instruction. New to these rules? Start with [the German energy market in brief](@/docs/background.md).
 
 ## § 14a EnWG — which devices, and how far down
 
-A private EV charger, heat pump including auxiliary heaters, space cooling or a battery charging from the grid can count as a controllable consumer (*steuerbare Verbrauchseinrichtung*). For installations covered by the determination, the threshold is more than 4.2 kW. Smaller heat pumps or cooling units of the same category can be grouped for the same operator behind one connection. Two eligible 3 kW heat pumps can count as one 6 kW device. Commissioning date and participation under transitional rules also matter. [Bundesnetzagentur guidance and determination](https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/start.html).
+§ 14a EnWG lets the network operator reduce controllable consumers when the local grid is congested; in return the household pays a lower network charge (Modul 1, 2 or 3). A private EV charger, a heat pump including its auxiliary heaters, space cooling, or a battery charging from the grid counts as a controllable consumer (*steuerbare Verbrauchseinrichtung*) when its connected power is more than 4.2 kW [BK6-22-300 A1 2.4.1]. Smaller heat pumps or cooling units of the same category behind one connection are summed: two 3 kW heat pumps count as one 6 kW device [BK6-22-300 A1 2.4.2]. Devices commissioned before 2024 may fall under transitional rules [BK6-22-300 A1 10]; declare them with `legacy_status` under `[site.declared.waermepumpe]`. [Bundesnetzagentur guidance and determination](https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/start.html).
 
-For EMS-based control the minimum power depends on the number of eligible devices and the installed heat-pump and cooling capacity. The implementation follows Anlage 1 of BK6-22-300. GZF is the simultaneity factor.
+Under control through an energy manager, the operator may reduce the whole site to one minimum power, which the household may share between its devices as it likes. The minimum depends on the number of controllable devices and the installed heat-pump and cooling capacity [BK6-22-300 A1 4.5]:
 
 ```text
-P_min = base + (n − 1) × GZF(n) × 4,2 kW
+P_min = base + (n − 1) × GZF(n) × 4.2 kW
 
-base = max(0,4 × ΣP_Wärmepumpe ; 0,4 × ΣP_Raumkühlung)  if a heat-pump or
+base = max(0.4 × ΣP_Wärmepumpe ; 0.4 × ΣP_Raumkühlung)  if a heat-pump or
                                                           cooling group above
                                                           11 kW is included
-     = 4,2 kW                                             otherwise
+     = 4.2 kW                                             otherwise
 ```
 
-with the Gleichzeitigkeitsfaktor 0,80 / 0,75 / 0,70 / 0,65 / 0,60 / 0,55 / 0,50
-for two to eight devices and 0,45 from nine on.
+GZF is the simultaneity factor (*Gleichzeitigkeitsfaktor*) [BK6-22-300 A1 4.5.2]:
+
+| Devices | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 or more |
+|---|---|---|---|---|---|---|---|---|
+| GZF | 0.80 | 0.75 | 0.70 | 0.65 | 0.60 | 0.55 | 0.50 | 0.45 |
 
 ## The netzwirksamer Leistungsbezug — why a roof lifts the ceiling
 
-The reduction limits the grid draw attributable to eligible devices. A roof producing 4 kW while ordinary loads draw 1.2 kW leaves 2.8 kW of solar for controlled devices. With a 4.2 kW grid-draw ceiling, they can share 7 kW while those readings hold.
+The reduction limits the grid draw attributable to controllable devices (*netzwirksamer Leistungsbezug*) [BK6-22-300 A1 2.3], not what they consume in total. Solar power used on site therefore adds to the ceiling. A roof producing 4 kW while ordinary loads draw 1.2 kW leaves 2.8 kW of solar for the controlled devices; with a 4.2 kW grid-draw ceiling they can share 7 kW while those readings hold.
 
-A battery discharge can contribute when it is measured, sustained and consistent with the command for this tick. An unavailable controllable device may still be drawing power. The guard accounts for this possible draw and marks its assumption. An unmeasured load cannot create export headroom. Fuses, phase limits and feed-in caps continue to apply. [Guard and shared limits](@/docs/architecture.md#two-kinds-of-limit-and-the-difference-matters).
+The guard counts a battery discharge only when it is measured, sustained and consistent with the command for this tick. An unavailable controllable device may still be drawing power, so the guard reserves its possible draw and marks the assumption. An unmeasured load never creates export headroom. Fuses, phase limits and feed-in caps apply throughout. [Guard and shared limits](@/docs/architecture.md#two-kinds-of-limit-and-the-difference-matters).
 
 ## The EEBUS limitation machine
 
-The paired Steuerbox sends a limitation to the gateway. The guard uses the accepted instruction and the state of the link.
+The network operator's limit reaches the house through a Steuerbox, the control box installed with the smart meter, which talks to the gateway over EEBUS. The gateway follows the EEBUS limitation of power consumption (LPC) state machine, and the guard applies the limit of the current state:
 
 | State | Meaning |
 |---|---|
@@ -46,43 +49,59 @@ The paired Steuerbox sends a limitation to the gateway. The guard uses the accep
 | `failsafe` | The heartbeat stopped; the failsafe value applies |
 | `unlimited/autonomous` | Out of contact long enough that the failsafe was released |
 
-Loss of a required heartbeat changes the applicable limit. After the minimum failsafe duration, continued loss of contact can lead to autonomous operation. Setup shows heartbeat age; the evidence record distinguishes receiving a limit from observing the device’s response. [Device diagnostics](@/docs/devices.md).
+A device that restarts during a grid emergency comes back restrained, not at full power. When the Steuerbox's heartbeat stops, the failsafe value applies; only after the minimum failsafe duration does continued loss of contact lead to autonomous operation. Setup shows the heartbeat age, and the evidence record distinguishes receiving a limit from observing the device's response. [Device diagnostics](@/docs/devices.md).
 
 ## § 9 EEG — two caps with different references
 
-An export limit applies at the connection point. For installations subject to the statutory 60% limit, the reference is installed capacity. An EEBUS factor based on nominal inverter AC power uses a different reference. For a 9.8 kWp roof with an 8 kW inverter, 60% of installed capacity is 5.88 kW. A 50% limit on the inverter rating is 4 kW. The guard applies the binding limit alongside current site restrictions.
+Two export limits apply at the connection point, and they measure against different things:
 
-The applicable statutory rule depends on equipment, commissioning and remuneration. For plants subject to the transitional cap under § 9(2), installation of metering and control equipment and the network operator’s first successful controllability test are distinct conditions. Record the test outcome when configuring the site. [§ 9 EEG](https://www.gesetze-im-internet.de/eeg_2014/__9.html).
+| Limit | Reference | 9.8 kWp roof, 8 kW inverter |
+|---|---|---|
+| Statutory cap, 60 % (§ 9 Abs. 2 EEG) | Installed module capacity | 5.88 kW |
+| EEBUS feed-in factor, for example 50 % | Nominal AC power of the inverters | 4 kW |
+
+The guard applies whichever is lower, alongside any other site restriction.
+
+Which statutory rule applies depends on the equipment, the commissioning date and the remuneration. The 60 % cap ends when an intelligent metering system with a control device is in operation: fitting the meter and passing the network operator's first controllability test are distinct conditions, so set `imsys_control_device = true` under `[site.para9]` only after the test. A pre-2023 plant that met its obligation by limiting itself to 70 % declares `legacy_70_percent = true`, and a plug-in solar device within both size tests declares `steckersolargeraet = true`. For a plant of 2023 to 2026, the cap comes from [`eeg`](https://docs.rs/eeg), which cites § 9 and § 100 Abs. 3b. A plant commissioned from 2027 is held to 60 %, the cap of § 9 EEG 2023, the law in force, until an EEG 2027 is promulgated. [§ 9 EEG](https://www.gesetze-im-internet.de/eeg_2014/__9.html).
 
 ### § 51: which version governs a roof
 
-A cap restricts how much power a site may export. The negative-price rule decides whether a quarter hour with a negative spot price is paid. § 100 EEG keeps a plant on the version of its commissioning date:
+A cap limits how much power a site may export. § 51 EEG decides whether a quarter hour with a negative spot price is paid at all. § 100 EEG keeps a plant on the version in force at its commissioning date:
 
 | Commissioned | At negative spot prices |
 |---|---|
 | Before 2016 | Paid |
 | 2016 to 2022 | Paid below 500 kW |
 | 2023 to 24.02.2025 | Paid below 400 kW |
-| From 25.02.2025 | Paid below 2 kW. Below 100 kW, paid until the end of the calendar year in which the intelligent metering system is fitted, and unpaid in every negative quarter hour after that |
+| 25.02.2025 to 2026 | Paid below 2 kW. Below 100 kW, paid until the end of the calendar year in which the intelligent metering system is fitted, and unpaid in every negative quarter hour after that |
+| From 2027 | Unpriced: no version of the EEG is promulgated for these plants yet |
 
-The gateway reads `commissioned` in `[site.declared.pv]` and `imsys_since` in `[site.para9]`. The controllability test that lifts the § 9 cap is a separate fact and has no effect here. Where a date is missing, `hemsd run --check` and `hemsd doctor` name it, and a negative quarter hour stays unpriced until it is set. A larger plant of an older year loses its support only in long runs of negative hours. The gateway reports that case as unsettled.
+The gateway reads `commissioned` in `[site.declared.pv]` and `imsys_since` in `[site.para9]`. The controllability test that lifts the § 9 cap is a separate fact and has no effect here. Where a date is missing, `hemsd run --check` and `hemsd doctor` name it, and a negative quarter hour stays unpriced until it is set. A larger plant of an older year loses its support only in long runs of negative hours; the gateway reports that case as unsettled.
 
-The rule comes from [`eeg`](https://docs.rs/eeg). [Tariff treatment](@/docs/tariffs.md) · [§ 51 EEG](https://www.gesetze-im-internet.de/eeg_2014/__51.html) · [§ 100 EEG](https://www.gesetze-im-internet.de/eeg_2014/__100.html).
+The rule comes from [`eeg`](https://docs.rs/eeg). [Tariff treatment](@/docs/tariffs.md#ss-51-eeg-negative-prices-can-earn-nothing) · [§ 51 EEG](https://www.gesetze-im-internet.de/eeg_2014/__51.html) · [§ 100 EEG](https://www.gesetze-im-internet.de/eeg_2014/__100.html).
 
 ## The evidence record
 
-For an individual reduction, inspect its time, requested limit, controlling source and measured response. A device can already be below its permitted ceiling when the instruction arrives. Preserve whether it required a command, how the device answered and which measurements were available. Authorized callers can access event and interval records through histd. [Fleet storage and exports](@/docs/services.md).
+Every reduction leaves a record of its time, the requested limit, the controlling source and the measured response. A device can already be below its permitted ceiling when the instruction arrives, so the record also keeps whether a command was needed, how the device answered and which measurements were available. Authorised callers read event and interval records through histd. [Fleet storage and exports](@/docs/services.md).
 
 ## Modul 3 — time-variable network charges
 
-Modul 3 combines Modul 1 with a time-dependent network charge. Standard, low and high windows come from the local network operator’s published price sheet. Configure the operator and effective calendar for the site. A low network-charge window can coincide with an expensive energy price, so compare the combined retail price per interval. [Tariffs](@/docs/tariffs.md#modul-3-time-variable-network-charges) · [Bundesnetzagentur overview](https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/start.html).
+Modul 3 adds a time-dependent network charge to the Modul 1 flat reduction: the local network operator publishes standard, low and high windows on its price sheet. Configure the operator's calendar for the site under `[tariff.modul3]`. A low network-charge window can coincide with an expensive energy price, so the planner compares the combined retail price of each quarter hour. [Tariffs](@/docs/tariffs.md#modul-3-time-variable-network-charges) · [Bundesnetzagentur overview](https://www.bundesnetzagentur.de/DE/Vportal/Energie/SteuerbareVBE/start.html).
 
 ## MiSpeL — which kilowatt-hour was green
 
-Storage can contain energy from the roof and the grid. MiSpeL defines how eligible installations account for mixed storage when assessing support and levies. The **Abgrenzungsoption** separates quantities using measured flows. The **Pauschaloption** uses a simplified calculation under its own eligibility and activation conditions. The site must declare its method and the dates and consents that apply. [Bundesnetzagentur determination and annexes](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/ErneuerbareEnergien/EEG_Aufsicht/MiSpeL/start.html).
+A battery or bidirectional charger can hold energy from the roof and from the grid. MiSpeL (*Marktintegration von Speichern und Ladepunkten*, a Bundesnetzagentur determination) decides how much of what leaves the store keeps its levy privilege and its market premium. It offers three ways to account for mixed storage:
 
-Settlement uses calendar periods and exact decimal quantities. A missing required market or support price leaves the measured energy available, and the settlement route identifies the affected slot. A price of zero is a valid input. Corrected registers retain their earlier versions so an export can be reproduced as of a given instant. [Site history and settlement](@/docs/services.md#site-history-and-settlement).
+| Option | For | What ems computes |
+|---|---|---|
+| Ausschließlichkeit | A store never charged from the grid | Nothing: all of it is green |
+| Abgrenzungsoption (Anlage 1) | Any other store | Measured flows, quarter hour by quarter hour, summed per calendar month |
+| Pauschaloption (Anlage 2) | Solar up to 30 kWp behind one meter | A simplified calculation, summed per calendar year |
+
+The rules take effect on 21.10.2026 [MiSpeL Tenor 8]. Until 30.09.2027 they need the consent of the network and metering operators, and the Pauschaloption applies only from the month after the European Commission's state-aid approval [MiSpeL Tenor 9]. The site declares its option and the dates and consents that apply. [Bundesnetzagentur determination and annexes](https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/ErneuerbareEnergien/EEG_Aufsicht/MiSpeL/start.html).
+
+Settlement uses calendar periods and exact decimal quantities. A missing market or support price leaves the measured energy available, and the settlement route names the affected slot; a price of zero is a valid input. Corrected registers keep their earlier versions, so an export can be reproduced as of any instant. [Site history and settlement](@/docs/services.md#site-history-and-settlement).
 
 ## § 42c EnWG — sharing electricity with the neighbours
 
-Participants agree an allocation key for sharing eligible electricity over the public distribution network. The generation and consumption in each quarter-hour bound how much a member can receive. In the building demo, a static key leaves some energy unallocated when a member’s demand is below its entitlement. A cascading key can assign that residual to a member with unmet demand. [Community allocation demo](@/docs/simulation.md#compare-community-allocations) · [§ 42c EnWG](https://www.gesetze-im-internet.de/enwg_2005/__42c.html).
+§ 42c EnWG lets participants share electricity from a jointly used plant over the public distribution network. They agree an allocation key, and each quarter hour's generation and consumption bound how much a member can receive. In the building demo, a static key leaves energy unallocated when a member's demand is below its entitlement; a cascading key assigns that residual to a member with unmet demand. [Community allocation demo](@/docs/simulation.md#compare-community-allocations) · [§ 42c EnWG](https://www.gesetze-im-internet.de/enwg_2005/__42c.html).

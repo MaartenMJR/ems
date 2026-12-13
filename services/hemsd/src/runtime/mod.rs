@@ -119,7 +119,7 @@ pub enum StartError {
     /// The building the planner would be given is not one it can integrate.
     ///
     /// A refusal, and the only one here that is about physics rather than
-    /// paperwork: D17's whole argument is that the exact discretisation is a
+    /// paperwork: the exact zero-order hold rests on the exact discretisation is a
     /// contraction at any step size, and a set of parameters for which it is not
     /// is a set for which the planner's own temperature predictions diverge.
     #[error("the building model is not one the planner can integrate: {0}")]
@@ -174,7 +174,7 @@ pub struct Running {
     /// driver has nothing to pair with.
     pub trust: Option<ship::Trust>,
     /// The SHA-256 fingerprint of the box's own SHIP certificate, where it has
-    /// one — what a pairing QR code carries and what survives a restart (D215).
+    /// one — what a pairing QR code carries and what survives a restart.
     pub fingerprint: Option<String>,
     /// The household's car goal, shared between the page and the planner.
     pub goal: crate::home::Goals,
@@ -389,7 +389,7 @@ fn open_series(settings: &Settings) -> anyhow::Result<Option<Arc<crate::series::
 /// There is no machine-readable national format for one — a PDF or an Excel
 /// sheet per network operator — so it is transcribed by whoever commissions the
 /// box, and this is what makes transcribing safe rather than a second way to be
-/// wrong (D126). The failures are quiet: a Niedertarif band written as one
+/// wrong. The failures are quiet: a Niedertarif band written as one
 /// wrapping window leaves that register declared and **unreachable**, the day
 /// still covered by the fallback and every other rule passing, so the household
 /// is billed for a module whose cheap hours it can never be in.
@@ -473,7 +473,7 @@ fn check_modul3(settings: &Settings, now: time::OffsetDateTime) -> Result<(), St
 ///
 /// # The discretisation has to be a contraction
 ///
-/// D17 rests on it: the exact zero-order hold is a contraction at **any** step
+/// The planner rests on it: the exact zero-order hold is a contraction at **any** step
 /// size, where explicit Euler at a quarter-hour step gives the air node's
 /// eigenvalue the wrong sign and rings — and is only conditionally stable, with
 /// nothing checking the condition. [`Rc2Discrete::is_contraction`] is that
@@ -729,7 +729,7 @@ pub fn failsafe_in_force(
 /// One SPINE device address for every dialled device, because the SKI follows
 /// the key: a box that named itself differently per driver would be several
 /// devices on its own network, all but one of which an installer has never been
-/// shown (D136).
+/// shown.
 fn spine_identity(vendor: Option<&str>, unique: Option<&str>) -> ems_drv::eebus::SpineIdentity {
     let default = ems_drv::eebus::SpineIdentity::default();
     ems_drv::eebus::SpineIdentity {
@@ -1012,7 +1012,7 @@ pub async fn run(
     // The managers this household connected earlier. Kept for the same reason
     // the EEBUS trust store is: a household that had to re-connect its
     // aggregator after a power cut is a household whose flexibility contract
-    // depends on somebody being at home (D102, D188).
+    // depends on somebody being at home.
     // What the household asked for on its page, kept for the reason the
     // managers are: a goal set on Sunday still stands after Monday's power cut.
     match crate::home::Goals::remembering(store.clone()).await {
@@ -1163,7 +1163,7 @@ fn start_forwarding(
 /// second arrangement of the same parts, and the arrangement is where the
 /// security property lives. The gate is a layer over the whole thing, so a route
 /// added tomorrow is covered by a decision nobody has to remember to repeat
-/// (D112, [`access::require_token`]).
+/// ([`access::require_token`]).
 ///
 /// The shell's `/livez`, `/readyz` and `/metrics` are **not** here — they are
 /// added afterwards by `ems_service::Server` and stay open, because an
@@ -1487,11 +1487,11 @@ async fn start_planner(
     let published = planner::Published {
         modelled_pv: Arc::new(tokio::sync::RwLock::new(BTreeMap::new())),
         // What the box forecast, kept so it can score itself once each slot has
-        // happened (D117).
+        // happened.
         bands: Arc::new(tokio::sync::RwLock::new(BTreeMap::new())),
         // The outdoor temperature the plan was made against, so the control
-        // loop teaches the building from the same series (D117 again, for the
-        // house rather than the roof).
+        // loop teaches the building from the same series (as for the forecast
+        // bands, for the house rather than the roof).
         outdoor: Arc::new(tokio::sync::RwLock::new(BTreeMap::new())),
         // And the sun on the windows, from the same series, for the same
         // reason: the solar aperture is fitted against it and planned against
@@ -1775,7 +1775,7 @@ mod physics_tests {
 
     #[test]
     fn every_archetype_is_a_contraction_at_every_step_size() {
-        // D17's property, over the whole span an installer can pick rather than
+        // The contraction property, over the whole span an installer can pick rather than
         // over one constant. It is what makes the exact zero-order hold safe at
         // a quarter-hour step where explicit Euler gives the air node's
         // eigenvalue the wrong sign, rings after every change of heat input, and

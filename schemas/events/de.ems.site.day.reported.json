@@ -58,7 +58,7 @@
     },
     "Economics": {
       "additionalProperties": false,
-      "description": "What a day cost, and what it would have cost with no energy manager.\n\n**Both or neither.** A cost with no baseline is a number with nothing to\ncompare it against, and a baseline is only comparable to a cost the same\nmodel produced. Keeping them together makes the third state — a cost that\nlooks complete beside a missing counterfactual — unrepresentable.\n\nOnly a **simulator** has these. Five of `CostBreakdown`'s six terms are\nmodelled rather than metered — battery wear, curtailment, discomfort, energy\nborrowed from the stores, charge delivered past what was asked for — and the\nbaseline is a counterfactual that has to be re-run. A box on a wall meters\nits energies and its compliance and reports those; it does not publish a\nfigure about its own product that no meter saw (D116).",
+      "description": "What a day cost, and what it would have cost with no energy manager.\n\n**Both or neither.** A cost with no baseline is a number with nothing to\ncompare it against, and a baseline is only comparable to a cost the same\nmodel produced. Keeping them together makes the third state — a cost that\nlooks complete beside a missing counterfactual — unrepresentable.\n\nOnly a **simulator** has these. Five of `CostBreakdown`'s six terms are\nmodelled rather than metered — battery wear, curtailment, discomfort, energy\nborrowed from the stores, charge delivered past what was asked for — and the\nbaseline is a counterfactual that has to be re-run. A box on a wall meters\nits energies and its compliance and reports those; it does not publish a\nfigure about its own product that no meter saw.",
       "properties": {
         "baseline": {
           "$ref": "#/$defs/CostBreakdown",
@@ -171,7 +171,7 @@
         }
       ],
       "default": null,
-      "description": "How the day's own forecasts scored, where the box scored them.\n\n`None` is a day nobody scored, and it is **not** a day that scored zero.\nA fleet merges these as episodes, so a box that reported an unmeasured\ncoverage as `0.0` would drag every calibration figure toward zero while\nlooking like it had contributed a measurement (D116)."
+      "description": "How the day's own forecasts scored, where the box scored them.\n\n`None` is a day nobody scored, and it is **not** a day that scored zero.\nA fleet merges these as episodes, so a box that reported an unmeasured\ncoverage as `0.0` would drag every calibration figure toward zero while\nlooking like it had contributed a measurement."
     },
     "foresight_was_perfect": {
       "default": false,

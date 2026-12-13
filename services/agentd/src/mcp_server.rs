@@ -9,7 +9,7 @@
 //! Every fleet daemon's `/mcp` is read-only. On this one there is nothing that
 //! could be otherwise: the only state `agentd` holds is what its own specialists
 //! concluded, `Advice` is a leaf type nothing in this workspace consumes, and no
-//! authority derivable here holds a capability that writes (D118). An agent on
+//! authority derivable here holds a capability that writes. An agent on
 //! the other end of this surface reads the same queue an operator does.
 //!
 //! # And it says what a finding is *not*
@@ -44,7 +44,7 @@ pub struct State {
     ///
     /// Not one authority for the whole surface: every tool resolves the request
     /// that reached *it*, so this surface has exactly the reach of whoever is on
-    /// the other end of it (D111).
+    /// the other end of it.
     pub auth: McpAuth,
 }
 
@@ -135,7 +135,7 @@ impl Handler {
     ///
     /// An aggregate is not any one household's data however wide that
     /// household's own reach, so this asks for the fleet capability by name
-    /// rather than inferring it from a site check (D112).
+    /// rather than inferring it from a site check.
     fn fleet_caller(&self, parts: &Parts) -> Result<ems_service::Authority, McpError> {
         let caller = ems_service::mcp::caller(&self.state.auth, parts)?;
         if caller.may_read_the_fleet() {

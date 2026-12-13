@@ -12,7 +12,7 @@
 //! Two things make a saving figure not worth quoting, and they are different:
 //!
 //! * **it rests on simulations.** A box on a wall reports no baseline, because a
-//!   baseline is a counterfactual only a simulator can re-run (D116). A fleet
+//!   baseline is a counterfactual only a simulator can re-run. A fleet
 //!   whose excluded days outnumber its measured ones is publishing a figure
 //!   about `hemsd simulate`;
 //! * **it rests on days the planner was shown the answer to.** A
@@ -24,7 +24,7 @@
 //! And the forecast scores need days, not slots. Error is correlated across a
 //! day, so ninety-six quarter hours of one Tuesday are close to one draw; below
 //! twenty episodes a coverage figure is a coin toss quoted to three significant
-//! figures (R22). `forecast_is_calibrated` says so — but a dashboard shows the
+//! figures. `forecast_is_calibrated` says so — but a dashboard shows the
 //! coverage first, so this says how far off twenty it is.
 //!
 //! No finding here names a site: each is a statement about a ratio of counts,
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn a_coverage_figure_says_how_far_off_a_calibration_it_is() {
         // Below twenty independent days a coverage figure is a coin toss quoted
-        // to three significant figures (R22).
+        // to three significant figures.
         let proposal = review(&window(Summary {
             days: 60,
             measured_days: 40,
@@ -268,7 +268,7 @@ mod tests {
     fn a_fleet_with_no_saving_at_all_is_not_told_its_saving_is_wrong() {
         // `measured_days == 0` is a fleet of real boxes, which is the ordinary
         // state and not a finding: there is no saving figure being quoted, so
-        // there is nothing to say about what it rests on (D116).
+        // there is nothing to say about what it rests on.
         let proposal = review(&window(Summary {
             days: 4_000,
             sites: 4_000,

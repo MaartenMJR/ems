@@ -21,7 +21,7 @@ use time::{Duration, OffsetDateTime};
 /// spoke its types would be a simulator that could only ever drive one of them.
 /// `hemsd` is what translates these into whichever Controllable System it is
 /// running — which is what made collapsing the workspace's two § 14a machines
-/// into one possible (D186).
+/// into one possible.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Command {
     /// The heartbeat of `[LPC-031]`, which is what keeps the household out of
@@ -55,7 +55,7 @@ pub struct Instruction {
 /// box, and the household's machine has its own timeout to compare against.
 /// `SteuerboxSim::every` is what a caller that knows the protocol sets it from,
 /// and `hemsd` does — so the two cannot drift into a simulator that starves a
-/// machine it is supposed to be keeping alive (D140).
+/// machine it is supposed to be keeping alive.
 pub const DEFAULT_HEARTBEAT: Duration = Duration::seconds(60);
 
 /// A scripted Steuerbox.
@@ -98,7 +98,7 @@ impl SteuerboxSim {
     /// crate: a simulator with a period of its own is one that can silently stop
     /// feeding the machine it is driving fast enough to keep it out of the
     /// failsafe, and nothing would report it as anything but a household that
-    /// was reduced (D140).
+    /// was reduced.
     #[must_use]
     pub const fn every(mut self, heartbeat: Duration) -> Self {
         self.heartbeat_every = heartbeat;
@@ -231,7 +231,7 @@ mod tests {
     /// sends and when. What a household's state machine makes of them is
     /// `ems-drv`'s, and `steuerbox_against_the_machine.rs` is where the two
     /// meet — against the machine a real box runs rather than a second one
-    /// written to be driven by this (D186).
+    /// written to be driven by this.
     #[test]
     fn a_quiet_box_sends_a_heartbeat_and_never_a_limit() {
         let mut b = SteuerboxSim::quiet();
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn the_cadence_is_the_callers_and_not_this_crates() {
-        // D140: a period that belonged to the simulator could silently stop
+        // A period that belonged to the simulator could silently stop
         // feeding a machine fast enough to keep it out of its failsafe, and
         // nothing would report that as anything but a household being reduced.
         let mut slow = SteuerboxSim::quiet().every(Duration::minutes(5));

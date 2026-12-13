@@ -11,7 +11,7 @@
 //! # It reads the fleet, so it needs the fleet capability
 //!
 //! Every finding here is about a population, and an aggregate is not any one
-//! household's data however wide that household's own reach (D112). So the route
+//! household's data however wide that household's own reach. So the route
 //! asks for `hems.fleet.read` by name rather than checking a site — a box's own
 //! token reaches its own household and must not reach a list of the households
 //! that failed to respect a network operator's reduction.
@@ -19,7 +19,7 @@
 //! # Nothing here writes
 //!
 //! There is no `POST`. `Advice` is a leaf type nothing in this workspace
-//! consumes (D118), and a route that accepted one would be the first half of the
+//! consumes, and a route that accepted one would be the first half of the
 //! path this daemon exists not to have.
 
 use std::sync::Arc;
@@ -178,7 +178,7 @@ mod tests {
     #[tokio::test]
     async fn the_queue_is_not_readable_without_the_fleet_capability() {
         // Every finding is about a population, and a population is not any one
-        // household's data however wide that household's own reach (D112).
+        // household's data however wide that household's own reach.
         let queue = Arc::new(Queue::new());
         assert_eq!(
             get(app(Arc::clone(&queue)), None).await.0,

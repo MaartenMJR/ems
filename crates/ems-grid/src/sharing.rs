@@ -441,7 +441,7 @@ pub fn allocate_by(
 ///
 /// It was called by nothing for as long as it existed, which is how two
 /// reference days came to settle a § 42c allocation on dates in January and May
-/// 2026 and report the credit (D179).
+/// 2026 and report the credit.
 #[must_use]
 pub fn applies_on(day: Date) -> bool {
     day >= SHARING_START
@@ -705,7 +705,7 @@ mod tests {
     /// the arithmetic is contract-defined and a caller checking a conservation
     /// identity over a day's registers is not claiming a household was
     /// allocated anything. The refusal belongs where an allocation becomes a
-    /// claim, which is what D179 moved.
+    /// claim, which is where it now sits.
     #[test]
     fn the_duty_begins_on_the_first_of_june_and_not_before() {
         assert!(!applies_on(time::macros::date!(2026 - 05 - 31)));

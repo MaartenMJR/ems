@@ -57,6 +57,6 @@ A commissioned Modbus wallbox can report cable presence, charge fraction, usable
 
 See the [device guide](https://hupe1980.github.io/ems/docs/devices/) for driver registration, command delivery and measurement freshness.
 
-## License
+## Licence
 
 MIT OR Apache-2.0

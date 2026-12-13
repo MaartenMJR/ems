@@ -5,7 +5,7 @@
 //! which serves `503`s while both probes stay green, because the process is
 //! alive and the database is reachable and there is simply no connection to be
 //! had. So the pool's own numbers are published beside the HTTP counter and
-//! latency histogram (D163).
+//! latency histogram.
 //!
 //! # The route label is the matched route, not the path
 //!
@@ -112,8 +112,8 @@ pub fn publish_pool(pool: &crate::db::Db) {
     //
     // This function used to take the name and drop it on the floor, under a
     // comment claiming it was in the metric name — a parameter three daemons
-    // passed and nothing read, describing behaviour the code did not have
-    // (D196). The name is gone rather than used, because the metric was already
+    // passed and nothing read, describing behaviour the code did not have.
+    // The name is gone rather than used, because the metric was already
     // right.
     let gauge = |suffix: &str, help: &str, read: Box<dyn Fn() -> f64 + Send + Sync>| {
         if let Ok(metric) =

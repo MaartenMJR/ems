@@ -21,7 +21,7 @@ use crate::store::Store;
 /// The fleet is **read, not held**: a window out of PostgreSQL per request,
 /// summarised by a pure function. Holding it in the process would lose every
 /// report on a restart and give two replicas half a fleet each, with a
-/// denominator claiming the whole one (D157).
+/// denominator claiming the whole one.
 #[derive(Clone)]
 pub struct Observed {
     store: Store,
@@ -39,7 +39,7 @@ impl Observed {
     /// `secrets` pairs each signing key with the household that holds it. One
     /// key per box rather than one for the fleet: a signature over a shared
     /// secret authenticates the bytes and says nothing about the sender, so any
-    /// holder could attribute a day to any site (D114).
+    /// holder could attribute a day to any site.
     ///
     /// An **empty** list is a service that accepts no report at all, which is
     /// the safe reading of "nobody configured this": see
@@ -82,7 +82,7 @@ impl Observed {
     /// predicate is what keeps one tenant's rows out of another tenant's
     /// request, and the filter is what keeps the aggregation correct if a caller
     /// ever hands it a wider read. Neither is redundant with the other, and the
-    /// one that is easy to forget is the first (D112).
+    /// one that is easy to forget is the first.
     async fn fleet_in(
         &self,
         scope: &ems_service::SiteScope,
@@ -131,7 +131,7 @@ impl Observed {
     /// and asking it as `may_read(None)` is how it came to be answered wrongly:
     /// `Option::is_none_or` is `true` for `None`, so **every** valid credential
     /// — including one household's own box token — read a summary naming every
-    /// household that failed to respect a network operator's reduction (D112).
+    /// household that failed to respect a network operator's reduction.
     fn may_read_the_fleet(
         &self,
         headers: &HeaderMap,
@@ -193,7 +193,7 @@ async fn report(
     let day = event.data;
     // The key says who sent it; the payload says which household it is about.
     // They have to agree, or a box that holds a key can write a § 14a breach
-    // onto a household that is not its own (D114). Refused as a `401` like every
+    // onto a household that is not its own. Refused as a `401` like every
     // other credential failure, because from outside it is one.
     if day.site != signer || partition != signer {
         tracing::warn!(
@@ -210,7 +210,7 @@ async fn report(
         tracing::error!(site, error = %e, "a reported day could not be stored");
         // `503` and not `202`: a box that was told its day was accepted keeps no
         // second copy, so an acknowledgement this service cannot honour destroys
-        // the record. The box's own outbox retries a `5xx` (D110).
+        // the record. The box's own outbox retries a `5xx`.
         return Err(StatusCode::SERVICE_UNAVAILABLE);
     }
     if attention {
@@ -226,7 +226,7 @@ async fn report(
 /// The **site**, not merely "somebody with a key": each box signs with a key of
 /// its own, so the index `verify` reports is an identity. A receiver that only
 /// asked "did this verify" and then believed the site in the payload would let
-/// any box write a day for any household (D114).
+/// any box write a day for any household.
 fn verify<'s>(
     state: &'s Observed,
     headers: &HeaderMap,

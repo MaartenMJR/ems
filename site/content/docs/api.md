@@ -1,40 +1,42 @@
 +++
 title = "Edge API reference"
-description = "Household HTTP routes, credentials, CloudEvents webhooks and OpenAPI, plus the read-only building and industrial demo endpoints."
-weight = 17
+description = "The ems gateway's local HTTP API: OpenAPI 3.1 routes, bearer and cookie credentials, RFC 9457 errors, signed CloudEvents webhooks and the commissioning record."
+weight = 18
 
 [extra]
 meta_title = "Energy gateway HTTP API and webhooks"
 group = "Integration and operations"
 +++
 
-The household page and third-party integrations use the same local HTTP API. Inspect the gateway’s OpenAPI 3.1 document to see its routes and response types. For HTTPS, compare the certificate’s SHA-256 fingerprint with the one printed at startup before using it as `hems.pem`.
+The ems household gateway, `hemsd`, serves one local HTTP API for its own household page and for third-party integrations such as Home Assistant. An OpenAPI 3.1 document describes every route and response type; this page explains the credentials, errors, webhooks and records that the document alone does not.
+
+Fetch the document from a running gateway, or print it from the binary. For HTTPS, first compare the certificate's SHA-256 fingerprint with the one the gateway printed at start-up, then save the certificate as `hems.pem`.
 
 ```console
 $ curl --cacert hems.pem https://hems.local:8080/openapi.json     # running gateway
-$ hemsd openapi > openapi.json                     # or from the binary
+$ hemsd openapi > openapi.json                                    # or from the binary
 ```
 
-It is also checked in as
+The document is also checked in as
 [`services/hemsd/openapi.json`](https://github.com/hupe1980/ems/blob/main/services/hemsd/openapi.json),
-and the build fails if a response type changes and the document does not.
+and the build fails if a route or response type changes without it.
 
 ## Verify a replacement
 
-The EMS household profile targets level L4. Each release measures four ports on Linux amd64 and arm64. The sender's event ID ties the CloudEvent, signature and delivery together.
+ems targets interface level L4 of the open utility stack for the household gateway and the tariff service. The four checks below are what a replacement for either has to pass, and each release measures them on Linux amd64 and arm64. Across the CloudEvent, its signature and its delivery, the sender's event ID is the same value.
 
 | Port | Service | Passing observation |
 |---|---|---|
 | REST with OpenAPI | `hemsd` | The contract lists the gateway event types. Household status requires a bearer token and returns the site identity. |
 | CloudEvents 1.0 | `hemsd` | A subscribed receiver gets a structured test event from that site, with an event ID and a versioned payload schema. |
 | Standard Webhooks | `hemsd` | The receiver verifies the exact delivered bytes with the one-time subscription key. Revocation stops subsequent test deliveries. |
-| MCP over HTTP | `tariffd` | An authenticated MCP 2026-07-28 client discovers the server, lists the tools, checks that each one declares the `read` level, and calls `get_coverage` for four quarter-hours. An empty cache is a valid answer. |
+| MCP over HTTP | `tariffd` | An authenticated client using MCP (Model Context Protocol) version 2026-07-28 discovers the server, lists the tools, checks that each declares the `read` level, and calls `get_coverage` for four quarter-hours. An empty cache is a valid answer. |
 
-Each published JSON Schema describes the event's `data`, and its `$id` is the URI the event carries in `dataschema`. Schemas include their transitive definitions for offline use. [Test ping schema](../../contracts/events/v1/de.ems.test.ping.json) · [All gateway event contracts](https://github.com/hupe1980/ems/tree/main/schemas/events)
+Each published JSON Schema describes the event's `data`, and its `$id` is the URI the event carries in `dataschema`. Schemas include their transitive definitions for offline use. [Test ping schema](https://hupe1980.github.io/ems/contracts/events/v1/de.ems.test.ping.json) · [All gateway event contracts](https://github.com/hupe1980/ems/tree/main/schemas/events)
 
-**Rehearse both images.** Run `just interfaces` with Docker Buildx, a running Docker Engine and Python 3.11+. The kit runs a shadow gateway, tariff service and private callback receiver on an isolated bridge. It records the four outcomes and both OCI manifest and configuration digests in `target/interfaces/evidence.json`.
+**Rehearse both images.** Run `just interfaces` with Docker Buildx, a running Docker Engine and Python 3.11 or later. The kit runs a shadow gateway, a tariff service and a private callback receiver on an isolated bridge network, and records the four outcomes and each image's OCI manifest and configuration digests in `target/interfaces/evidence.json`.
 
-**Qualify another implementation.** From the checkout or extracted release contract bundle, set `HEMS_TOKEN` and `MCP_TOKEN` in the environment. Use an authorized test household with one available subscription slot. Supply the address where the gateway can reach the probe on your private network. The probe creates and revokes a temporary ping subscription. Configure the local trust store for HTTPS endpoints.
+**Qualify another implementation.** From a checkout or the extracted release contract bundle, set `HEMS_TOKEN` and `MCP_TOKEN` in the environment. Use an authorised test household with one free subscription slot, and give the probe an address on your private network that the gateway can reach. The probe creates a temporary ping subscription and revokes it afterwards. HTTPS endpoints are checked against the system trust store. Exit status zero means all four checks passed.
 
 ```sh
 python3 tools/conformance/probe.py \
@@ -42,9 +44,11 @@ python3 tools/conformance/probe.py \
   --callback http://192.168.10.25:8085 --bind 192.168.10.25
 ```
 
-**Check a release.** Download `ems-interface-contracts.tar.gz` and `interfaces-<arch>.json`. Read the appropriate role's `images.<role>.manifest` to select `ghcr.io/hupe1980/ems-hemsd@sha256:…` or `ghcr.io/hupe1980/ems-tariffd@sha256:…`. Each version tag groups the two measured architectures. The images run as UID 65532. Mount the service configuration at `/etc/ems/<role>.toml` and give the gateway a writable volume at `/var/lib/hemsd`.
+**Check a release.** Download `ems-interface-contracts.tar.gz` and `interfaces-<arch>.json`. The role's `images.<role>.manifest` field names the measured image digest: `ghcr.io/hupe1980/ems-hemsd@sha256:…` or `ghcr.io/hupe1980/ems-tariffd@sha256:…`. Each version tag covers both measured architectures. The images run as UID 65532. Mount the service configuration at `/etc/ems/<role>.toml`, and give the gateway a writable volume at `/var/lib/hemsd`.
 
 ## Credentials
+
+Every `/v1/` route except sign-in needs one of three credentials.
 
 | Credential | Is | Opens |
 |---|---|---|
@@ -66,14 +70,13 @@ $ curl --cacert hems.pem -c jar -H 'Content-Type: application/json' \
 $ curl --cacert hems.pem -b jar https://hems.local:8080/v1/home
 ```
 
-A request on the cookie that
-changes anything must carry `Content-Type: application/json`.
+A request that uses the cookie and changes anything must carry `Content-Type: application/json`, which a cross-site form cannot send.
 
 ## Refusals
 
 Every refusal under `/v1/` is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
-problem document, `application/problem+json`. Branch on `type`; show `detail`,
-which is the sentence the household page shows:
+problem document with media type `application/problem+json`. Branch on `type`,
+which is stable, and show `detail`, the sentence the household page shows:
 
 ```json
 {
@@ -96,14 +99,17 @@ which is the sentence the household page shows:
 | <span id="unsupported-media-type"></span>`#unsupported-media-type` | 415 | The body is not JSON |
 | <span id="unprocessable"></span>`#unprocessable` | 422 | Readable, and not something this box can do: the wrong goal for a device, or a field it does not know |
 | <span id="too-many"></span>`#too-many` | 429 | Too many at once |
-| <span id="server-error"></span>`#server-error` | 500 | The box failed to do it, usually to keep it |
+| <span id="server-error"></span>`#server-error` | 500 | The gateway failed to carry out a valid request |
 | <span id="bad-gateway"></span>`#bad-gateway` | 502 | A device or service the box asked did not answer |
 | <span id="unavailable"></span>`#unavailable` | 503 | The box cannot answer that yet — no plan, no prices |
 
 A `DELETE` answers `204` when it removed something and `404` when there was
-nothing to remove.
+nothing to remove. Routes outside `/v1/` — the probes, `/openapi.json` and the
+S2 WebSocket upgrade — do not answer with problem documents.
 
 ## Routes
+
+This table is generated from the gateway's route table; `cargo xtask check-api` fails when it differs from the code.
 
 <!-- api:begin -->
 | Method | Path | Credential | What it does |
@@ -158,71 +164,65 @@ nothing to remove.
 | `GET` | `/v1/subscriptions` | household | The systems this box tells about its events |
 | `POST` | `/v1/subscriptions` | household | Tell one more system: CloudEvents signed per Standard Webhooks |
 | `POST` | `/v1/subscriptions/{id}/revoke` | household | Stop telling one, and forget what it was owed |
-| `POST` | `/v1/subscriptions/{id}/test` | household | Send it a de.ems.test.ping now |
+| `POST` | `/v1/subscriptions/{id}/test` | household | Send it a `de.ems.test.ping` now |
 | `GET` | `/v1/deliveries` | household | The last seven days of deliveries, newest first |
 | `GET` | `/s2/{asset}` | household or manager | S2 over WebSocket: a manager drives one device, narrowed by the guard |
 <!-- api:end -->
 
-An error is a status and, where there is something to say, one sentence of
-plain text. `401` means no credential or an unknown one; `403` means a
-manager's credential on a route that is the household's.
-
 ## Household readings
 
-For `GET /v1/home`, a saved car or tank goal is returned with its feasibility
-assessment. The second tuple element is null while the necessary device
-telemetry is missing. The first element still contains the saved settings.
+### The home document
 
-On an empty gateway, `POST /v1/commissioning/first-meter` validates the
-three-phase meter, fixed tariff and support contact. Give the meter's `host`,
-and `port` (502 or 1502) or `unit` only where they are not the usual ones.
-Optional `roof` and `storage` entries require an `external_limit_controller`
-for shadow mode; without a `host` they are the meter's device. The response
-contains the exact initial TOML, a confirmation id for the installation
-endpoint, `readings` with what each device measures right now (`power_w` is
-null where it reported none) and `questions` with what the household has to
-check itself. A device that is not recognised, or does not publish the asset,
-answers 422 with the reason.
+`GET /v1/home` is the document the household page renders. Each saved car or tank goal comes as a pair: the saved settings, then the feasibility assessment. The assessment is null while the device telemetry it needs is missing. `shadow: true` marks a gateway that observes but does not control.
 
-For `POST /v1/discover`, supply `hosts`, and `unit` or `port` (502 or 1502)
-where they are not the usual ones. A found device carries its `address`, `unit`
-and `identity`: `reads` lists the assets it can be read as, and `profile` with
-`evidence` (`manual` or `recorded`) the device profile that knows it. A newly found SunSpec inverter with one of models 101–103
-and 123 can include `review`. It contains the proposed driver TOML, address,
-unit and a nullable configuration refusal. Where Apply is available, send only
-the issued `proposal` as `{"id":"…"}` to `POST /v1/commissioning/change`.
-A changed file or unknown id returns 409. Read the latest receipt with
-`GET /v1/commissioning/change` after reconnection. Retrying the same id
-returns its recorded outcome.
+When the household Matter pilot is configured, the document includes `matter` with its node, endpoint, signed watts, receipt time and status. The Setup card labels a failed read as stale when an earlier observation exists.
 
-When the household Matter pilot is configured, `GET /v1/home` includes `matter` with its node, endpoint, signed watts, receipt time and status. The Setup card labels a failed read as stale when an earlier observation exists.
+### Receipts and closed days
 
-The home receipt and closed-day history use whole Wh and cents. `metered_bill`
-reports priced, expected and observed-mode intervals. Its `energy_ct` and
-`fixed_ct` fields are null when a bill cannot be computed. `money` contains
-simulation economics. On measured days, nullable `comparison` contains
-`with_plan_ct`, `without_plan_ct` and the summed absolute interval error
-`error_ct`. The monthly total counts every matched day in `eligible_days`. Only differences above the error contribute to `conclusive_days` and the monetary sum. When comparison is unavailable, `comparison_gap` can identify the first affected observation interval in Unix seconds and its reason. The simulated household can also report vehicle, thermal, hot-water, storage, programme or grid-limit exclusions. The CSV carries the same instant and reason in `comparison_gap_at_unix_s` and `comparison_gap_reason`. Nullable
-`arbitrage` records grid charging and household discharge for closed cycles. `forecast` reports
-the measured percentage of production and load readings inside their forecast
-ranges. `shadow: true` on the home document identifies an observing gateway.
+The home receipt and the closed-day history (`/v1/days`, `/v1/days.csv`) use whole Wh and cents.
 
-Households can read `GET /v1/commissioning/transfer` while observing and
-submit its current `id` and boolean `approve` to `PUT` on the same route.
-Authorization lasts one hour and can be revoked until the installer switches
-the configured controller and restarts.
+- `metered_bill` reports priced, expected and observed-mode intervals. Its `energy_ct` and `fixed_ct` are null when a bill cannot be computed.
+- `money` contains the simulation's economics.
+- On measured days, the nullable `comparison` contains `with_plan_ct`, `without_plan_ct` and `error_ct`, the summed absolute interval error. The monthly total counts every matched day in `eligible_days`; only differences larger than the error count towards `conclusive_days` and the monetary sum.
+- When no comparison is possible, `comparison_gap` can give the first affected observation interval in Unix seconds and the reason. The simulated household can also report vehicle, thermal, hot-water, storage, programme or grid-limit exclusions. The CSV carries the same instant and reason in `comparison_gap_at_unix_s` and `comparison_gap_reason`.
+- The nullable `arbitrage` records grid charging and household discharge for closed cycles.
+- `forecast` reports the measured percentage of production and load readings that fell inside their forecast ranges.
+
+### First meter and device discovery
+
+On an empty gateway, `POST /v1/commissioning/first-meter` validates the three-phase meter, fixed tariff and support contact. Give the meter's `host`, and `port` (502 or 1502) or `unit` only where they differ from the usual ones. Optional `roof` and `storage` entries require an `external_limit_controller` for shadow mode; without a `host` they are the meter's own device. The response contains the exact initial TOML, a confirmation id for the installation endpoint, `readings` with what each device measures at that moment (`power_w` is null where it reported nothing) and `questions` with what the household has to check itself. A device that is not recognised, or does not publish the asset, answers 422 with the reason.
+
+For `POST /v1/discover`, supply `hosts`, and `unit` or `port` (502 or 1502) where they differ from the usual ones. Each device found carries its `address`, `unit` and `identity`; `reads` lists the assets it can be read as, and `profile` with `evidence` (`manual` or `recorded`) names the device profile that knows it. A SunSpec inverter not yet configured, with one of models 101–103 and 123, can include `review`: the proposed driver TOML, address, unit and a nullable configuration refusal. Where Apply is available, send only the issued `proposal` as `{"id":"…"}` to `POST /v1/commissioning/change`. A changed file or an unknown id returns 409. After reconnecting, read the latest receipt with `GET /v1/commissioning/change`; retrying the same id returns its recorded outcome.
+
+### Installer handover
+
+While the gateway observes, the household can read `GET /v1/commissioning/transfer` and send its current `id` with a boolean `approve` to `PUT` on the same route. An authorisation lasts one hour and can be revoked until the installer switches the configured controller and restarts.
+
+### Wired heat-meter diagnostics
+
+When a heat meter is configured, authenticated `GET /v1/trust` includes `heat_meter` with its configured manufacturer, eight-digit ID and primary address. `delivered_heat_wh` is an exact decimal string while `state` is `live`. It is null for `waiting`, `unavailable`, `wrong_meter` and `invalid_reply`. `last_read_at` is the gateway receipt time in Unix seconds and stays null until the first accepted reading.
+
+## Local power history
+
+With a household credential, request one complete quarter at the grid connection:
+
+```http
+GET /v1/series/grid?from=2026-11-23T10:00:00Z&to=2026-11-23T10:15:00Z&resolution=quarter_hours
+```
+
+`at` identifies the quarter start. `watts` is the arithmetic mean of the observations. `min_watts`, `max_watts` and `samples` describe their range and count. Positive watts indicate import at the grid connection. A quarter with no observations has no row. A measured zero has a row.
+
+For explicit summaries, supplied boundaries must fall on a quarter hour. With just `?resolution=quarter_hours`, the response covers the four most recently closed quarters. Omit `resolution` to select the available tier automatically. Windows include their start, exclude their end and may span up to 1,096 days. A box with local history disabled returns 404. During another history read it returns 503. Retry after the first request finishes.
 
 ## Events out
 
-The box tells the systems a household names what it tells the household —
-a § 14a reduction, failsafe, a goal at risk, a device not following, the
-closed day — with the numbers. Each is a
-[CloudEvent 1.0](https://cloudevents.io) in structured JSON, `POST`ed with
-`Content-Type: application/cloudevents+json` and signed per
-[Standard Webhooks](https://www.standardwebhooks.com): `webhook-id` (the
+The gateway pushes the events it shows the household — a § 14a reduction, a failsafe, a goal at risk, a device not following, a closed day — to systems the household subscribes. Each event is a
+[CloudEvent 1.0](https://cloudevents.io), the CNCF standard envelope for event data, sent in structured JSON as a `POST` with
+`Content-Type: application/cloudevents+json`. It is signed per
+[Standard Webhooks](https://www.standardwebhooks.com) with the headers `webhook-id` (the
 event's `id`, the same on every retry), `webhook-timestamp` and
-`webhook-signature`, keyed with the `whsec_` secret the box shows once when
-the subscription is made. Every webhook library verifies it as it is.
+`webhook-signature`, keyed with the `whsec_` secret the gateway shows once when
+the subscription is created. Any Standard Webhooks library verifies it unchanged.
 
 ```console
 $ curl --cacert hems.pem -H "Authorization: Bearer $HEMS_TOKEN" -H 'Content-Type: application/json' \
@@ -264,7 +264,7 @@ Besides the CloudEvents core, every event carries the attributes below. A receiv
 | `dataregulation`, `datacategory` | `GDPR` and `standard` on every `confidential` event |
 | `time` | UTC, ending in `Z` |
 
-Fetch `dataschema` to validate `data`. [Event schemas](https://github.com/hupe1980/ems/tree/main/schemas/events). OpenAPI describes the whole envelope of each type in its `webhooks` section, along with the two types the box sends only to the fleet: `de.ems.site.day.reported` and `de.ems.site.departure.rehearsed`. The historian sends `de.ems.site.erased`, whose `data` is the stack's `erasure@1` profile and whose `dataschema` is `urn:open-utility-stack:erasure:1`.
+Fetch `dataschema` to validate `data`. [Event schemas](https://github.com/hupe1980/ems/tree/main/schemas/events). The OpenAPI document describes the whole envelope of each type in its `webhooks` section, along with the two types the box sends only to the fleet: `de.ems.site.day.reported` and `de.ems.site.departure.rehearsed`. The historian sends `de.ems.site.erased`, whose `data` is the stack's `erasure@1` profile and whose `dataschema` is `urn:open-utility-stack:erasure:1`.
 
 ### Receive events in Rust
 
@@ -286,11 +286,11 @@ assert!(kind.as_str().starts_with("de.ems.grid."));        // a family is a pref
 
 For an episode that also triggers a browser notification, `notification.data.event_id` matches the CloudEvent `id`, including after quiet hours.
 
-A receiver returns `2xx` and deduplicates retries by `source` and `id`. Retry intervals are 30 seconds, 2 minutes, 10 minutes, 30 minutes, one hour and then three hours, within a 24-hour window. Each subscription holds up to 200 pending events and drops the oldest when full. `GET /v1/deliveries` shows up to 500 attempts per subscription from the last seven days. The box delivers
-to an address on the household's network over `http` or `https`, to one on
-the internet over `https` only and only with `"public": true`, and never to
-loopback, link-local or itself; it follows no redirect. At most eight
-systems.
+### Delivery and retries
+
+A receiver answers `2xx` and deduplicates retries by `source` and `id`. Retries follow after 30 seconds, 2 minutes, 10 minutes, 30 minutes, one hour and then every three hours, for up to 24 hours. Each subscription holds up to 200 pending events and drops the oldest when full. `GET /v1/deliveries` shows up to 500 attempts per subscription from the last seven days.
+
+The gateway delivers to an address on the household's network over `http` or `https`, to an internet address over `https` only and only with `"public": true`, and never to loopback, link-local addresses or itself. It follows no redirect. A gateway holds at most eight subscriptions.
 
 ### Home Assistant
 
@@ -322,10 +322,7 @@ automation:
 
 ## A commissioning record a field-service tool can verify
 
-Whoever ordered an installation wants two things back: that the network
-operator's control box is paired, and what was installed. The box says both
-in one signed statement, which an installer's phone scans from the handover
-view or a tool fetches:
+`GET /v1/commissioning` returns a signed statement of two things whoever ordered an installation needs back: whether the network operator's control box is paired, and which § 14a devices were installed. An installer's phone scans it from the handover view, or a tool fetches it:
 
 ```console
 $ curl -sS --cacert hems.pem -H "Authorization: Bearer $TOKEN" \
@@ -333,7 +330,7 @@ $ curl -sS --cacert hems.pem -H "Authorization: Bearer $TOKEN" \
 eyJhbGciOiJFUzI1NiIsInR5cCI6ImhlbXMtY29tbWlzc2lvbmluZytqd3MiLC…
 ```
 
-It is a JWS in compact serialisation (RFC 7515), signed ES256 with the key
+It is a JSON Web Signature (JWS) in compact serialisation (RFC 7515), signed ES256 with the key
 behind the box's SKI. `reference` is the caller's own identifier for the
 work — 1 to 64 printable ASCII characters without a space — and comes back
 byte for byte; the box never reads it.
@@ -383,6 +380,8 @@ To verify one:
 
 ## Building demo
 
+The building and industrial demos are read-only fixtures for evaluating the commercial daemons; the household gateway does not mount their routes.
+
 `bemsd demo` serves `GET /v1/demo/building?case=unconfirmed` and the
 corresponding page at `/?case=unconfirmed`. Supported cases are
 `confirmed` (default), `delayed-arrival`, `station-rejoin`, `idle-station`, `above-request`, `unconfirmed`, `stale-charger`, `stale`, `over-limit`, `unknown-pv` and `no-solar`.
@@ -390,16 +389,15 @@ Choose `moment=requested`, `observed`, `deadline` or `handover` on either route.
 
 For `case=station-rejoin`, the additional moments are `rejoined`, `buffered` and `restored`. A station can be connected while its current power is unknown. `buffered_received_at` records the queued reading’s arrival. A qualifying sample has both `final_measured_at` and `final_received_at`.
 
-For the charging incident, `charging_source` is `ocpp-1.6j-station-telemetry`. Each member of `stations` gives the station ID, profile acknowledgement, initial kW and final kW. A null contribution makes the corresponding bank reading null. Station totals exclude individual connectors.
+For the charging incident, `charging_source` is `ocpp-1.6j-station-telemetry`. Each member of `stations` gives the station ID, profile acknowledgement, initial kW and final kW. When one station reading is null, the total for the whole charging bank is null too. Readings are per station, not per connector.
 
 The `delivery` field compares `final_sample_kw` to `requested_kw`. Its values are `pending` before the deadline, `within-limit`, `above-limit` and `unconfirmed`.
 For a missing final reading, `final_sample_at` and `final_sample_kw` are null. `final_sample_due_at` preserves the expected time.
 A missing current measurement or an unconfirmed final sample is JSON null.
-The live gateway does not mount either route.
 
 ## Community allocation demo
 
-`bemsd community` serves `GET /v1/demo/community` on loopback port 8083. Use the temporary Basic login printed at startup. Select `case=static` or `case=cascading` to compare keys. Select `interval=1` or `2` for the earlier or later occurrence of 02:00. Members receive only their own rows. The coordinator also receives coverage and residual energy in kWh.
+`bemsd community` serves `GET /v1/demo/community` on loopback port 8083. Use the temporary Basic login printed at startup. Select `case=static` or `case=cascading` to compare allocation keys. Select `interval=1` or `2` for the earlier or later occurrence of 02:00. Members receive only their own rows. The coordinator also receives coverage and residual energy in kWh.
 
 ## Industrial demo
 
@@ -413,21 +411,3 @@ the prior peak. Optional `evidence` values are `complete`, `stale-meter`,
 `battery-unknown`, `tariff-review`, `limited-battery`, and `missing-close`. Each suppresses
 only the estimates that depend on the missing input or applies the fixture's
 60 kW limit. Reloading the same URL reproduces the same evidence.
-
-
-## Local power history
-
-With a household credential, request one complete quarter at the grid connection:
-
-```http
-GET /v1/series/grid?from=2026-11-23T10:00:00Z&to=2026-11-23T10:15:00Z&resolution=quarter_hours
-```
-
-`at` identifies the quarter start. `watts` is the arithmetic mean of the observations. `min_watts`, `max_watts` and `samples` describe their range and count. Positive watts indicate import at the grid connection. A quarter with no observations has no row. A measured zero has a row.
-
-For explicit summaries, supplied boundaries must fall on a quarter hour. With just `?resolution=quarter_hours`, the response covers the four most recently closed quarters. Omit `resolution` to select the available tier automatically. Windows include their start, exclude their end and may span up to 1,096 days. A box with local history disabled returns 404. During another history read it returns 503. Retry after the first request finishes.
-
-
-### Wired heat-meter diagnostics
-
-When a heat meter is configured, authenticated `GET /v1/trust` includes `heat_meter` with its configured manufacturer, eight-digit ID and primary address. `delivered_heat_wh` is an exact decimal string while `state` is `live`. It is null for `waiting`, `unavailable`, `wrong_meter` and `invalid_reply`. `last_read_at` is the gateway receipt time in Unix seconds and stays null until the first accepted reading.

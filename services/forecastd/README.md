@@ -1,6 +1,6 @@
 # forecastd
 
-Serves quarter-hourly irradiance and temperature by location. The household gateway uses its own PV model and roof correction.
+The fleet's weather service: quarter-hourly irradiance and temperature by location, fetched from configured upstream weather models and served to the household gateways. It does not forecast a household's production; each gateway applies its own PV model and the correction it learns from its own roof.
 
 | Endpoint | Result |
 |---|---|
@@ -10,6 +10,6 @@ Serves quarter-hourly irradiance and temperature by location. The household gate
 
 Readiness measures coverage of the requested horizon. Configure upstream locations and polling in [forecastd.example.toml](forecastd.example.toml). [Fleet services guide](https://hupe1980.github.io/ems/docs/services/)
 
-## License
+## Licence
 
 MIT OR Apache-2.0

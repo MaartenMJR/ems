@@ -15,7 +15,7 @@
 //!
 //! Authentication is **this workspace's own** rather than `mako`'s.
 //! `mako-service` carries OIDC and a Cedar schema built on market roles a
-//! household energy manager does not have (D8), so what gates this surface is
+//! household energy manager does not have, so what gates this surface is
 //! the same bearer credential every other route on these daemons already takes —
 //! [`crate::Credentials`] — resolved to the same [`Authority`].
 //!
@@ -32,7 +32,7 @@
 //! operator's credential would answer **every** caller as that operator, so
 //! anyone who could reach the port would read every household. The
 //! authorisation model would be sound and the transport would have thrown the
-//! caller away before it was consulted (D111).
+//! caller away before it was consulted.
 //!
 //! # Every tool declares how far an agent may go
 //!
@@ -66,7 +66,7 @@ pub struct McpSettings {
     pub enabled: bool,
     /// The credential the surface accepts, or an `env:`/`file:` reference to it.
     ///
-    /// The same shape as every other credential on these daemons (D82): what is
+    /// The same shape as every other credential on these daemons: what is
     /// configured is the *reference*, and a value that cannot be resolved stops
     /// the daemon rather than being sent as the literal string `env:…`.
     ///
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn each_call_is_authorised_as_the_caller_that_made_it() {
-        // The correction to the withdrawn D107. `rmcp`'s streamable-HTTP
+        // The correction to the old single-token surface. `rmcp`'s streamable-HTTP
         // transport injects the request's `Parts` into the handler's
         // extensions, so a tool reads the credential that reached *it* — and
         // two callers on one surface get two answers rather than one.
@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn a_shared_token_beside_the_credential_model_is_refused() {
         // One token here would answer every caller as the same principal, which
-        // is exactly the shape the withdrawn D107 produced: a surface holding an
+        // is exactly the shape the old single-token surface had: a surface holding an
         // operator's token served every household to whoever reached the port.
         let credentials = Credentials::default().with_operator("tok-operator");
         let with_token = McpSettings {

@@ -80,8 +80,12 @@ pub enum FailsafeAnswer {
     /// A failsafe write went unanswered through SPINE's whole escalation.
     Unresponsive,
     /// No limit has been acknowledged this session. The guard writes the
-    /// failsafe values only after one (implementation guide §2.11).
+    /// failsafe values after one (implementation guide §2.11); the
+    /// requirement stands.
     AwaitingLimit,
+    /// The guard holds a changed value past the caller's deadline: it goes
+    /// out in this many seconds, for this reason. The requirement stands.
+    Held(f64, Hold),
     /// No Controllable System to write to.
     NotReady,
 }
@@ -95,8 +99,12 @@ pub enum Command {
     /// Write a limit (active, or deactivated to clear one); the deadline is
     /// how long the caller waits for it.
     Limit(LimitWrite, core::time::Duration, oneshot::Sender<Answer>),
-    /// Require the failsafe values.
-    Failsafe(Failsafe, oneshot::Sender<FailsafeAnswer>),
+    /// Require the failsafe values; the deadline is how long the caller waits.
+    Failsafe(
+        Failsafe,
+        core::time::Duration,
+        oneshot::Sender<FailsafeAnswer>,
+    ),
     /// When the limit last required goes out: `None` when nothing holds it.
     NextWrite(oneshot::Sender<Option<(f64, Hold)>>),
     /// Stop: heartbeats and writes end. `close` drops the connection as a
@@ -229,9 +237,6 @@ async fn run(
     let mut device = None;
     let mut waiting: Vec<(LimitWrite, oneshot::Sender<Answer>)> = Vec::new();
     let mut failsafe: Option<PendingFailsafe> = None;
-    // A limit acknowledged this session: what the guard waits for before it
-    // writes the failsafe values (§2.11).
-    let mut acknowledged = false;
 
     loop {
         let now = hub.now();
@@ -289,17 +294,11 @@ async fn run(
                         }
                         waiting.push((limit, reply));
                     }
-                    Command::Failsafe(wanted, reply) => {
+                    Command::Failsafe(wanted, deadline, reply) => {
                         let Some(peer) = device.clone() else {
                             let _ = reply.send(FailsafeAnswer::NotReady);
                             continue;
                         };
-                        // Without an acknowledged limit the guard holds the
-                        // values back (§2.11); say so rather than wait.
-                        if !acknowledged {
-                            let _ = reply.send(FailsafeAnswer::AwaitingLimit);
-                            continue;
-                        }
                         if guard.require_failsafe(&peer, wanted).is_err() {
                             let _ = reply.send(FailsafeAnswer::Unavailable);
                             continue;
@@ -309,9 +308,35 @@ async fn run(
                         // its answer is the state, not a write's result.
                         if guard.applied_failsafe(&peer) == Some(wanted) {
                             let _ = reply.send(FailsafeAnswer::InForce);
-                        } else {
-                            failsafe = Some(PendingFailsafe { wanted, reply });
+                            continue;
                         }
+                        // The guard's own schedule: what waits for a limit
+                        // (§2.11) or a value's five minutes (§2.10) is said now
+                        // rather than timed out.
+                        let next = guard.next_failsafe_write(&peer, now);
+                        let schedule = [next.limit, next.duration_minimum];
+                        if schedule.contains(&NextWrite::AwaitingLimit) {
+                            log.push("failsafe-held", "awaiting an acknowledged limit");
+                            let _ = reply.send(FailsafeAnswer::AwaitingLimit);
+                            continue;
+                        }
+                        let longest = schedule
+                            .iter()
+                            .filter_map(|n| match *n {
+                                NextWrite::Held { until, by } => {
+                                    Some((until.saturating_sub(now).as_secs_f64(), by))
+                                }
+                                _ => None,
+                            })
+                            .max_by(|a, b| a.0.total_cmp(&b.0));
+                        if let Some((seconds, by)) = longest
+                            && seconds > deadline.as_secs_f64()
+                        {
+                            log.push("failsafe-held", format!("{by:?}, {seconds:.0} s"));
+                            let _ = reply.send(FailsafeAnswer::Held(seconds, by));
+                            continue;
+                        }
+                        failsafe = Some(PendingFailsafe { wanted, reply });
                     }
                     Command::NextWrite(reply) => {
                         let _ = reply.send(device.as_ref().and_then(|peer| held(&guard, peer, now)));
@@ -387,7 +412,6 @@ async fn run(
             HubEvent::Disconnected { ski, reason } => {
                 log.push("disconnected", format!("{ski}: {reason:?}"));
                 device = None;
-                acknowledged = false;
                 status.send_modify(|s| {
                     s.connected = false;
                     s.ready = false;
@@ -425,7 +449,6 @@ async fn run(
                     status.send_modify(|s| s.ready = true);
                 }
                 GuardEvent::LimitAccepted { limit, .. } => {
-                    acknowledged = true;
                     log.push(
                         "limit-accepted",
                         if limit.is_active {

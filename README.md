@@ -1,32 +1,39 @@
 <h1 align="center">⚡ ems</h1>
 
 <p align="center">
-  <strong>Energy management for homes, buildings and industrial sites on the German grid.</strong>
+  <strong>An open-source energy manager for homes, buildings and industrial sites on the German grid, written in Rust.</strong>
 </p>
 
 <p align="center">
   <a href="https://hupe1980.github.io/ems"><img alt="Documentation" src="https://img.shields.io/badge/docs-hupe1980.github.io%2Fems-blue"></a>
   <a href="https://github.com/hupe1980/ems/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hupe1980/ems/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="#-licence"><img alt="License" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
+  <a href="#-licence"><img alt="Licence" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.99+-orange?logo=rust">
-  <img alt="Status" src="https://img.shields.io/badge/status-pre--alpha-orange">
+  <img alt="Status" src="https://img.shields.io/badge/status-experimental-orange">
 </p>
 
-> **Experimental.** These are pre-1.0 releases. APIs can change. Test with your counterparties before production use.
+> **Experimental, pre-1.0.** APIs and configuration can change between releases. The household gateway has no EEBUS certification. Test with your counterparties before production use.
 
-Try the [five-minute peak challenge](https://hupe1980.github.io/ems/peak-challenge/) in your browser. Choose when to start a battery, then check your projection against the original meter close.
+ems plans and controls batteries, EV chargers, heat pumps, hot water and PV within the limits the German grid sets. Under § 14a EnWG the network operator may reduce the grid draw of controllable devices to a guaranteed minimum, and § 9 EEG limits what a PV system feeds in. ems enforces both locally, so the house is never worse off when the cloud is gone.
 
-Compare one-phase and three-phase charging in the [household solar simulator](https://hupe1980.github.io/ems/solar-charging/). To compare outlet delivery with whole-house import during a charger interruption, run `cargo run -p hemsd --features house -- ev-departure`.
+## What it does
 
-## Choose an edge system
+- **Guards the connection.** A deterministic guard enforces § 14a and § 9 EEG limits, fuses and device ratings on every control tick. Nothing a plan, forecast or fleet service says can widen it.
+- **Plans the day.** A quarter-hour optimiser schedules storage, charging and heating against prices, forecasts and deadlines, and replans as measurements change.
+- **Speaks the devices' protocols.** SunSpec over Modbus TCP and RTU, EEBUS LPC/LPP for the network operator's control box, S2, OCPP 1.6J, M-Bus heat meters, OPC UA meters and OpenADR 3.
+- **Prices and proves.** Wholesale prices, grid fees, levies and taxes per quarter hour, and a two-year record of every § 14a limit and how the site responded.
+- **Runs a fleet.** Seven fleet services for prices, weather, enrolment, history, reporting, a household portal and an operator desk. An advisory agent can read and propose; it never sets a device.
+- **Tests other energy managers.** [`emstest`](tools/emstest/README.md) puts a simulated household and a § 14a control box on the wire for any HEMS, from pytest.
 
-| System | What you can run | Local demo |
+## Quick start
+
+Try the [peak challenge](https://hupe1980.github.io/ems/peak-challenge/) or the [household solar simulator](https://hupe1980.github.io/ems/solar-charging/) in your browser. To run the edge systems locally, use Rust 1.99 from the workspace root. Building `hemsd` also needs CMake and a C++ compiler for HiGHS.
+
+| System | What you can try | Local demo |
 |---|---|---|
-| [Household · hemsd](services/hemsd) | Manage a home battery, EV, heat pump and hot water within grid limits. Pre-alpha, without EEBUS certification. | `cargo run -p hemsd -- demo` · [8080](http://127.0.0.1:8080/) |
-| [Building · bemsd](services/bemsd) | See a BACnet zone sensor reserve heating capacity and compare both OCPP stations with a KNX feeder meter. Compare community allocation keys with `bemsd community`. Synthetic data. | `cargo run -p bemsd -- demo` · [8081](http://127.0.0.1:8081/) |
-| [Industrial · cemsd](services/cemsd) | Commission an OPC UA import meter, review closed quarters offline, compare battery start times or rehearse an OpenADR request. | `cargo run -p cemsd -- demo` · [8082](http://127.0.0.1:8082/) |
-
-Run these commands from the workspace root with Rust 1.99. Building `hemsd` also requires CMake and a C++ compiler for HiGHS.
+| [Household · hemsd](services/hemsd) | A home battery, EV, heat pump and hot water managed within grid limits. | `cargo run -p hemsd -- demo` · [8080](http://127.0.0.1:8080/) |
+| [Building · bemsd](services/bemsd) | A BACnet zone sensor reserving heating capacity, two OCPP stations checked against a KNX feeder meter, and community allocation keys. Synthetic data. | `cargo run -p bemsd -- demo` · [8081](http://127.0.0.1:8081/) |
+| [Industrial · cemsd](services/cemsd) | An OPC UA import meter commissioned offline, closed quarters reviewed, battery start times compared and an OpenADR request rehearsed. | `cargo run -p cemsd -- demo` · [8082](http://127.0.0.1:8082/) |
 
 <p align="center">
   <img src="site/static/screens/now-reduced.png" width="240" alt="Now: the network operator is reducing the connection, and the battery carries the house">
@@ -34,6 +41,8 @@ Run these commands from the workspace root with Rust 1.99. Building `hemsd` also
   <img src="site/static/screens/day.png" width="240" alt="Day: the household electricity bill and its service comparison">
 </p>
 <p align="center"><a href="site/static/media/walkthrough.mp4">▶ Household demo walkthrough</a></p>
+
+Simulate a household with the `house` feature: `cargo run -p hemsd --features house -- winter-day` replays a winter day against its hot-water target, EV departure and closing battery charge, and `-- ev-departure` compares outlet delivery with whole-house import during a charger interruption. [Simulation guide](https://hupe1980.github.io/ems/docs/simulation/)
 
 ## Run a household gateway
 
@@ -43,47 +52,42 @@ For a new installation, start the gateway with an empty or missing configuration
 cargo run -p hemsd -- run --config house.toml
 ```
 
-Open the local address printed by the gateway and sign in with its access code. Enter the address of your connection meter or hybrid inverter: Setup recognises SunSpec devices and [profiled inverters](https://hupe1980.github.io/ems/docs/devices/#read-a-hybrid-inverter-through-a-profile) and shows what they measure before you activate anything. For an RS-485 meter, provision the adapter once and select its bus and unit in Setup. [Serial meter guide](https://hupe1980.github.io/ems/docs/devices/#commission-a-serial-grid-meter)
+Open the address the gateway prints and sign in with its access code. Enter the address of the connection meter or hybrid inverter: Setup recognises SunSpec devices and [profiled inverters](https://hupe1980.github.io/ems/docs/devices/#read-a-hybrid-inverter-through-a-profile) and shows what they measure before you activate anything. Setup also commissions [RS-485 grid meters](https://hupe1980.github.io/ems/docs/devices/#commission-a-serial-grid-meter) and [wired M-Bus heat meters](https://hupe1980.github.io/ems/docs/devices/#read-a-wired-heat-meter).
 
-With a dedicated M-Bus converter, Setup shows cumulative heat in Wh after a complete reply from the commissioned meter. [Wired heat-meter guide](https://hupe1980.github.io/ems/docs/devices/#read-a-wired-heat-meter)
-
-For an existing installation, start with the [example configuration](services/hemsd/hemsd.example.toml). Set the asset names, driver addresses and storage paths for your installation.
+For a prepared installation, start from the [example configuration](services/hemsd/hemsd.example.toml), check it, then run it:
 
 ```sh
 cargo run -p hemsd -- run --check --config /etc/hems/hemsd.toml
 cargo run -p hemsd -- run --config /etc/hems/hemsd.toml
 ```
 
-On a running gateway, `hemsd doctor --config /etc/hems/hemsd.toml` checks device responses and pairing. With local measurement history enabled, **Day** shows the observed range and sample count for a selected quarter hour. [Installation guide](https://hupe1980.github.io/ems/docs/getting-started/) · [Household UI](https://hupe1980.github.io/ems/docs/household/) · [Optional Matter appliance reader](services/hemsd/README.md#matter-appliance-power)
-
-Run `cargo run -p hemsd --features house -- winter-day` to compare a winter day’s meter readings with its hot-water target, EV departure and closing battery charge. [Simulation guide](https://hupe1980.github.io/ems/docs/simulation/)
-
-## Verify an EMS replacement
-
-Run `just interfaces` with Docker Buildx and Python 3.11+ to build the gateway and tariff images, test all four ports on a private network, and write their manifest digests to `target/interfaces/evidence.json`. The same probe can qualify a separately deployed implementation using its gateway and tariff URLs. [Port matrix and instructions](https://hupe1980.github.io/ems/docs/api/#verify-a-replacement) · [Platform declaration](platform.toml) · [Event schemas](schemas/events)
-
-Gateway-to-fleet reports use the official Standard Webhooks SDK and one Base64-encoded signing key per household. [Configure and rotate a signing key](https://hupe1980.github.io/ems/docs/security/#secrets-and-transport)
+`hemsd doctor --config /etc/hems/hemsd.toml` checks device responses and pairing on a running gateway. [Installation guide](https://hupe1980.github.io/ems/docs/getting-started/) · [Household UI](https://hupe1980.github.io/ems/docs/household/) · [hemsd](services/hemsd/README.md)
 
 ## Test a HEMS from Python
 
-`pip install emstest` puts a household on the wire for any home energy manager:
-a PV inverter, a battery and the grid connection meter over SunSpec Modbus TCP.
-Above it, a § 14a Steuerbox sends limits over EEBUS LPC. pytest fixtures change
-the sun and the load, and the assertions show the evidence when the HEMS fails
-to hold a bound. `just emstest-ems` points it at ems's own gateway.
-[Testing with emstest](https://hupe1980.github.io/ems/docs/emstest/) · [Package](tools/emstest/README.md)
+`pip install emstest` gives any home energy manager a household to manage: a PV inverter, a battery and the grid connection meter over SunSpec Modbus TCP, and above it a § 14a control box (Steuerbox) that sends limits over EEBUS LPC. pytest fixtures change the sun and the load, and a failed assertion shows the evidence. `just emstest-ems` points it at ems's own gateway, and `just emstest-evcc` at evcc. [Testing with emstest](https://hupe1980.github.io/ems/docs/emstest/) · [Interoperability](https://hupe1980.github.io/ems/docs/interop/) · [Package](tools/emstest/README.md)
+
+## Replace a part
+
+Every port is a published contract. `just interfaces` (Docker Buildx, Python 3.11+) builds the gateway and tariff images, tests all four ports on a private network and writes the image digests to `target/interfaces/evidence.json`. The same probe qualifies another implementation from its gateway and tariff URLs. [Port matrix](https://hupe1980.github.io/ems/docs/api/#verify-a-replacement) · [Platform declaration](platform.toml) · [Event schemas](schemas/events)
+
+Gateway-to-fleet reports are signed with the Standard Webhooks SDK, one key per household. [Signing keys](https://hupe1980.github.io/ems/docs/security/#secrets-and-transport)
 
 ## Workspace
 
-The [crates](crates) implement grid rules, tariffs, forecasting, scheduling, device protocols, simulation and fleet interfaces. The domain crates, the [event catalogue](crates/ems-events/README.md) and the daemon shell [`ems-service`](crates/ems-service/README.md) are published on crates.io. [Write your own service](https://hupe1980.github.io/ems/docs/service-shell/)
+| Part | Where | Guide |
+|---|---|---|
+| Domain crates: grid rules, tariffs, forecasting, optimiser, devices, drivers, real-time control, simulation | [crates](crates), on crates.io | [Architecture](https://hupe1980.github.io/ems/docs/architecture/) |
+| Event catalogue and daemon shell | [`ems-events`](crates/ems-events/README.md), [`ems-service`](crates/ems-service/README.md), on crates.io | [Write your own service](https://hupe1980.github.io/ems/docs/service-shell/) |
+| Edge systems | [hemsd](services/hemsd), [bemsd](services/bemsd), [cemsd](services/cemsd) | [Getting started](https://hupe1980.github.io/ems/docs/getting-started/) |
+| Fleet services | [services](services), with the [operator desk](services/fleetd/README.md#operator-desk), the [household portal](services/portald/README.md) and [OIDC sign-in](deploy/oidc/README.md) | [Fleet services](https://hupe1980.github.io/ems/docs/services/) |
+| Tools | [emstest](tools/emstest), [replacement kit](tools/conformance), [browser simulations](tools/ems-wasm) | [API](https://hupe1980.github.io/ems/docs/api/) |
 
-The seven [fleet services](https://hupe1980.github.io/ems/docs/services/) handle prices, weather, evidence, enrolment, reporting and advisory findings. The [operator desk](services/fleetd/README.md#operator-desk) shows gateway freshness and up to 90 days of quarter-hour import and export per site. The [household portal](services/portald/README.md) shows daily energy history and simulated charging receipts. Both browser interfaces support [OIDC sign-in](deploy/oidc/README.md).
-
-Build the site with `just site-build` (Rust via rustup, Node, Python 3.11+ and Zola). The build embeds the choices evaluated by `ems-sim` and `ems-device`, compares the Wasm exports with native results, and verifies the generated site. Preview it with `just site`.
+Build the documentation site with `just site-build` (Rust via rustup, Node, Python 3.11+ and Zola) and preview it with `just site`.
 
 ## ✅ Quality
 
-1 705 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
+1 707 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
 check that keeps clocks and sockets out of the domain crates, the whole suite,
 the workspace guards, `cargo-deny` and the docs. Workspace guards include:
 
@@ -92,17 +96,11 @@ the workspace guards, `cargo-deny` and the docs. Workspace guards include:
 - `check-deps-used` — 340 declared dependencies, every one reached from source.
 - `check-actions` — every GitHub Action pinned by commit.
 
-Regulatory citations identify a decision, annex and clause, for example `[BK6-22-300 A1 4.5.2]`. See the [threat model](THREAT_MODEL.md) for trust boundaries and deployment assumptions.
+Regulatory citations identify a decision, annex and clause, for example `[BK6-22-300 A1 4.5.2]`. The [threat model](THREAT_MODEL.md) describes trust boundaries and deployment assumptions; report vulnerabilities as [SECURITY.md](SECURITY.md) describes.
 
 ## Part of the Open Utility Stack
 
-ems is the platform for energy management behind the meter in the [Open Utility
-Stack](https://hupe1980.github.io/open-utility-stack/), open source for energy, e-mobility
-and telco. Its services are a reference implementation: run them as they are, or build
-your own on `ems-events`, `ems-service` and the domain crates. It speaks the stack's event
-conventions, so a system that speaks them can work beside it. See the
-[platforms](https://hupe1980.github.io/open-utility-stack/docs/platforms/) and the
-[contracts](https://hupe1980.github.io/open-utility-stack/docs/contracts/).
+ems is the behind-the-meter energy-management platform of the [Open Utility Stack](https://hupe1980.github.io/open-utility-stack/), open source for energy, e-mobility and telco. Its services are a reference implementation: run them as they are, or build your own on `ems-events`, `ems-service` and the domain crates. It follows the stack's event conventions, so any system that does the same can work beside it. [Platforms](https://hupe1980.github.io/open-utility-stack/docs/platforms/) · [Contracts](https://hupe1980.github.io/open-utility-stack/docs/contracts/)
 
 ## 📄 Licence
 

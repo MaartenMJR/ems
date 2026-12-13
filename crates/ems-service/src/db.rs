@@ -6,7 +6,7 @@
 //! `hemsd` keeps its own two years in an embedded `redb`: one process, one
 //! writer, no network, and a file an installer can copy off a failed box. Every property
 //! that makes that right on a gateway makes it wrong for a service holding the
-//! § 14a evidence of a whole fleet (D156) — one write lock puts every
+//! § 14a evidence of a whole fleet — one write lock puts every
 //! household's forwarded evidence behind a mutex, a file cannot be replicated so
 //! the service cannot run two replicas or outlive its node, and there is no
 //! exact decimal type, so a settlement quantity becomes a string to parse back.
@@ -37,7 +37,7 @@
 //! `sqlx` declares `sqlx-sqlite` as an optional dependency, `links = "sqlite3"`
 //! uniqueness is enforced during *resolution* over optional dependencies that
 //! may never be enabled, and the box carried `rusqlite` with `bundled`. That is
-//! history — D169 moved the box to `redb`, so `sqlx` resolves here now, and so
+//! history — the box moved to `redb`, so `sqlx` resolves here now, and so
 //! does `meterstore`, which is built on it.
 //!
 //! What keeps `tokio-postgres` is that it is written, tested and deployed, and
@@ -118,7 +118,7 @@ pub struct DbSettings {
     /// `env:EMS_HISTD_DATABASE_URL` in a deployment. A PostgreSQL URL carries a
     /// password, so it is a [`Secret`] for the reason every other credential in
     /// this workspace is: one in a configuration file is one in an image, in a
-    /// backup, and eventually in a repository (D82).
+    /// backup, and eventually in a repository.
     pub url: Secret,
     /// The most connections one replica opens.
     ///
@@ -558,7 +558,7 @@ pub async fn is_reachable(pool: &Db) -> Result<(), String> {
 ///
 /// Spawn it through [`crate::Health::vital`], like every other background loop
 /// in this workspace — `cargo xtask check-vital` fails the build otherwise, and
-/// a watchdog that has silently died is worse than none (D146).
+/// a watchdog that has silently died is worse than none.
 pub async fn watch(pool: Db, health: crate::Health, name: &'static str, shutdown: crate::Shutdown) {
     loop {
         match is_reachable(&pool).await {

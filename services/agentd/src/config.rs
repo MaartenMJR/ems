@@ -8,7 +8,7 @@ use std::path::PathBuf;
 pub struct Settings {
     /// The shared daemon settings.
     /// A **table** rather than a flattened set of top-level keys, so every
-    /// daemon in this workspace is configured the same way (D160). The
+    /// daemon in this workspace is configured the same way. The
     /// environment override is unaffected — it goes through `AsMut<Settings>`
     /// rather than through the file's shape.
     #[serde(default)]
@@ -41,10 +41,10 @@ pub struct Settings {
     /// Which tenant's households the specialists may read.
     ///
     /// The operator this daemon acts for; every specialist runs under an
-    /// authority **attenuated** from it, which cannot widen (D118). `"*"` is
+    /// authority **attenuated** from it, which cannot widen. `"*"` is
     /// right for a single-tenant deployment and is a cross-tenant read in any
     /// other, which is why it is written down rather than being what happens
-    /// when a field is missing (D112).
+    /// when a field is missing.
     pub tenant: String,
     /// Which households each tenant covers.
     #[serde(default)]
@@ -53,11 +53,11 @@ pub struct Settings {
     ///
     /// `obsd`'s base URL. Its **API** rather than its database: the scope
     /// predicate that keeps one tenant's rows out of another tenant's answer
-    /// lives in `obsd`'s store (D112), and a second reader with its own `SELECT`
+    /// lives in `obsd`'s store, and a second reader with its own `SELECT`
     /// is a second place for that rule to be got wrong.
     pub obsd: String,
     /// The credential this daemon presents to `obsd`, or an `env:`/`file:`
-    /// reference to it (D82).
+    /// reference to it.
     ///
     /// It has to hold `hems.fleet.read` at that end: a specialist's finding is
     /// about a population, and a box's own token reaches one household.

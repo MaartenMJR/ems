@@ -19,6 +19,6 @@ Enable the `peak` feature for industrial replay. `ems_sim::peak` projects batter
 
 [API reference](https://docs.rs/ems-sim) · [Guide](https://hupe1980.github.io/ems/docs/simulation/)
 
-## License
+## Licence
 
 MIT OR Apache-2.0

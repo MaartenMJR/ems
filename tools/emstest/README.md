@@ -57,10 +57,11 @@ Configure your HEMS once:
   It is kept in `~/.emstest/steuerbox.pem` (or `$EMSTEST_IDENTITY`), so it does
   not change between runs.
 
-LPC lets an Energy Guard write at most once every five minutes (implementation
-guide §2.10), a minute later after each refusal (§2.5). A `limit()` that `eebus`
-holds past its timeout raises a `ValueError` that says when it goes out and
-why; the box keeps it and writes it then. `steuerbox.next_write_in()` gives the
+LPC lets an Energy Guard write each data point at most once every five minutes
+(implementation guide §2.10), a minute later after each refusal (§2.5). A
+`limit()` or `failsafe()` that `eebus` holds past its timeout raises a
+`ValueError` that says when it goes out and why; the box keeps it and writes it
+then. `steuerbox.next_write_in()` gives the
 seconds until the limit last required goes out.
 
 When something fails, the message shows the evidence:
@@ -88,7 +89,7 @@ box = et.Steuerbox(trust="<HEMS SKI>", identity="steuerbox.pem")
 box.connect("192.0.2.10:4712")  # or: box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)  # → Acknowledgement(active=True, kw=4.2, …)
 box.clear()  # deactivates the limit
-box.failsafe(4.2, duration=7200)  # failsafe values (2–24 h), after a limit is acknowledged
+box.failsafe(4.2, duration=7200)  # failsafe values (2–24 h), after the limit
 box.silence()  # stops heartbeats and drops the connection
 box.silence(close=False)  # …or holds the connection open and stays quiet
 box.events  # what the box saw
@@ -157,11 +158,29 @@ On a terminal, `s`/`S` change the sun, `l`/`L` the load, and `q` quits.
 | `--emstest-hems-ski` | `emstest_hems_ski` | the first peer, loopback only |
 | `--emstest-identity` | `emstest_identity` | `~/.emstest/steuerbox.pem` |
 
+## Against other HEMS
+
+```
+emstest interop evcc --write interop.md
+```
+
+This starts evcc from an image pinned by digest, in a container with its ports
+on loopback only, configures it for the household and a box with both SKIs, and
+runs five steps: limit, acknowledgement, expiry, failsafe values and a silent
+box. It writes a Markdown table of what evcc did into each page given;
+`--check PAGE…` exits 1 when any of them says otherwise. In pytest, set `EMSTEST_PEERS=evcc` for the `evcc`
+fixture. It needs Docker or Podman.
+
+Each peer is a class in `emstest.peers` that configures, starts and reads
+one HEMS; the steps are shared. [Interoperability results](https://hupe1980.github.io/ems/docs/interop/)
+
 ## What it does not decide
 
 The assertions measure. What an installation has to hold under § 14a EnWG, and
 how fast, depends on how its devices are connected. So the test states the
 bound and the household checks it.
+
+[Testing with emstest](https://hupe1980.github.io/ems/docs/emstest/)
 
 ## Licence
 

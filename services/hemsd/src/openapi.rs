@@ -909,7 +909,7 @@ pub fn routes() -> Vec<Route> {
         r(
             "POST",
             "/v1/subscriptions/{id}/test",
-            "Send it a de.ems.test.ping now",
+            "Send it a `de.ems.test.ping` now",
             Household,
             &[],
             None,

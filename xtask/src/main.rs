@@ -434,12 +434,8 @@ fn check_notes(root: &Path) -> Result<()> {
             }
         }
     }
-    if registers.is_empty() {
-        println!("check-notes: no architecture notes in this checkout, nothing to resolve");
-        return Ok(());
-    }
-
-    let mut cited = 0usize;
+    // The registers are local and unpublished, so a label in a comment points
+    // a reader of the published code at nothing. The reason goes in words.
     for file in rust_sources(root)? {
         let text = std::fs::read_to_string(&file)?;
         let relative = file
@@ -448,18 +444,25 @@ fn check_notes(root: &Path) -> Result<()> {
             .display()
             .to_string();
         for (line_no, line) in text.lines().enumerate() {
-            for (letter, register) in &registers {
-                for label in cites(line, *letter) {
-                    cited += 1;
-                    if !known.contains(&label) {
-                        wrong.push(format!(
-                            "  {relative}:{}: {label} resolves to nothing in {register}",
-                            line_no + 1
-                        ));
-                    }
-                }
+            let Some(at) = line.find("//") else { continue };
+            for label in internal_labels(&line[at..]) {
+                wrong.push(format!(
+                    "  {relative}:{}: {label} cites an unpublished note; say the reason instead",
+                    line_no + 1
+                ));
             }
         }
+    }
+    if registers.is_empty() {
+        if wrong.is_empty() {
+            println!("check-notes: no comment cites an internal note");
+            return Ok(());
+        }
+        eprintln!("check-notes: comments cite internal notes:");
+        for line in &wrong {
+            eprintln!("{line}");
+        }
+        bail!("a comment cites a decision, risk or milestone label");
     }
 
     let named = stale_names(root, &mut wrong)?;
@@ -468,9 +471,9 @@ fn check_notes(root: &Path) -> Result<()> {
 
     if wrong.is_empty() {
         println!(
-            "check-notes: {cited} citations of {} decisions, risks and milestones, {named} names \
-             a current-state note gives, {linked} links between notes and {filed} sibling-crate \
-             feedback files, all resolving",
+            "check-notes: no comment cites one of the {} decisions, risks and milestones; \
+             {named} names a current-state note gives, {linked} links between notes and {filed} \
+             sibling-crate feedback files, all resolving",
             known.len()
         );
         return Ok(());
@@ -734,6 +737,34 @@ fn label_at(text: &str, letter: char) -> Option<String> {
         .take_while(char::is_ascii_lowercase)
         .collect();
     Some(format!("{letter}{digits}{suffix}"))
+}
+
+/// Decision, risk and milestone labels in a comment.
+///
+/// Not a label: a weather model (`ICON-D2`, preceded by a hyphen), the stack's
+/// autonomy class (`class D3`), and anything quoted in backticks, which is how
+/// this file names the shape it looks for.
+fn internal_labels(comment: &str) -> Vec<String> {
+    let mut quoted = false;
+    let mut outside = String::with_capacity(comment.len());
+    for c in comment.chars() {
+        if c == '`' {
+            quoted = !quoted;
+        }
+        outside.push(if quoted { ' ' } else { c });
+    }
+    let mut found = Vec::new();
+    for letter in ['D', 'R', 'M'] {
+        for label in cites(&outside, letter) {
+            let at = outside.find(&label).unwrap_or(0);
+            let before = &outside[..at];
+            if before.ends_with('-') || before.ends_with("class ") {
+                continue;
+            }
+            found.push(label);
+        }
+    }
+    found
 }
 
 /// Every citation of one register's letter on one line.
@@ -1034,7 +1065,7 @@ fn check_examples(root: &Path) -> Result<()> {
 /// deployment that can start. An example recommending `http://histd.internal`
 /// recommends that a household's § 14a evidence and the token that writes it
 /// cross a network in the clear, and it looks as authoritative as the line above
-/// it (D85).
+/// it.
 ///
 /// The same rule as `ems_service::http::confidential`, spelled out rather than
 /// called: `xtask` guards the workspace and so may not depend on it.

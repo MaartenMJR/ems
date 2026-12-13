@@ -14,12 +14,12 @@
 //! the same bug twice:
 //!
 //! * `fleetd`'s roster was served to anybody who could reach the port, because
-//!   "read the fleet" had no credential of its own (D108);
+//!   "read the fleet" had no credential of its own;
 //! * `obsd`'s fleet summary was served to **any** valid credential — including
 //!   one household's own box token — because "read the aggregate" had no *verb*
 //!   of its own, so four call sites each spelled it themselves and one spelled
 //!   it wrong. That summary names every household that failed to respect a
-//!   network operator's reduction (D112).
+//!   network operator's reduction.
 //!
 //! So every question a route asks is a **named method** here — `may_read`,
 //! `may_write`, `may_read_everything`, `may_read_the_fleet` — and a route that
@@ -29,11 +29,11 @@
 //!
 //! `mako`'s authorisation is built on **Marktrollen** (LF, NB, MSB) because
 //! `mako` is a market participant. hems is not one: it is a box on a wall and
-//! the services around it (D8).
+//! the services around it.
 //!
 //! What replaces them is a set of dotted capability patterns, deliberately in
 //! the shape `agentplane::core::identity::Scope` uses, because that is the
-//! runtime `agentd` will be built on (M8) and its authority model is the one
+//! runtime `agentd` will be built on and its authority model is the one
 //! hems has to compose with rather than duplicate. Two pattern forms and no
 //! more — `hems.record.read`, or `hems.record.*` — because attenuation has to be
 //! decidable by **containment**, and a richer grammar (regex, negation) makes
@@ -241,7 +241,7 @@ impl SiteScope {
     /// reading. [`SiteScope::covers`] is the right shape for an in-memory
     /// collection and the wrong one for a query: a tenant-scoped summary that
     /// read every household's rows and then discarded most of them would be
-    /// doing exactly what D112 says it must not — computing an aggregate over
+    /// doing exactly what a site scope must never do — computing an aggregate over
     /// the whole fleet and narrowing afterwards.
     #[must_use]
     pub fn named(&self) -> Option<Vec<&str>> {
@@ -407,7 +407,7 @@ impl Authority {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OperatorCredential {
-    /// The credential, or an `env:`/`file:` reference to it (D82).
+    /// The credential, or an `env:`/`file:` reference to it.
     pub token: Secret,
     /// Which tenant's households it reaches.
     ///

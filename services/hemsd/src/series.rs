@@ -28,7 +28,7 @@
 //! ([`crate::store::Store::put_quarter_hours`]); two stores have no shared
 //! transaction, so splitting them would make a settlement that was stored and
 //! never forwarded — or forwarded and never stored — something a power cut can
-//! produce (D168).
+//! produce.
 //!
 //! That split is also what makes the durability trade acceptable.
 //! `ChronixConfig::small` coalesces its WAL fsync to every five seconds, so a

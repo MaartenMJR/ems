@@ -226,8 +226,8 @@ pub struct GuardConfig {
     /// seconds is not a closed loop, and because that is the order of the
     /// control interval every Wirkleistungsbegrenzung on the market runs at.
     /// Setting it to zero refuses the loan altogether, which is what a box with
-    /// no measurement of its own consumption should do. See D141 for the
-    /// alternative — a flat safety margin — and why a derived number beat it.
+    /// no measurement of its own consumption should do. The number is derived
+    /// rather than a flat safety margin.
     #[cfg_attr(
         feature = "serde",
         serde(default = "default_lend_window", with = "duration_secs")

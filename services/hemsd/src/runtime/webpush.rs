@@ -7,7 +7,7 @@
 //! nobody else can send to the subscription.
 //!
 //! Pure functions over bytes, on the provider the rest of the box already links
-//! (`aws-lc-rs`, D84): no socket, no clock of its own, no store. The encryption
+//! (`aws-lc-rs`): no socket, no clock of its own, no store. The encryption
 //! is held to the RFC's own worked example, intermediate values included.
 
 use aws_lc_rs::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};

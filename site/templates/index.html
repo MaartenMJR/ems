@@ -1,27 +1,31 @@
 {% extends "base.html" %}
 
-{#- The FAQ lives in content/_index.md and is rendered twice: as <details> for
-    visible answers and FAQPage JSON-LD. -#}
+{#- Every visible string lives in content/_index.md (English) and
+    content/_index.de.md (German). The FAQ is rendered twice: as <details> for
+    visible answers and as FAQPage JSON-LD. -#}
 {% block schema %}
+{%- set x = section.extra %}
 {%- set_global extra %},
     {
       "@type": "SoftwareApplication",
       "@id": "{{ config.base_url }}/#app",
       "name": "ems",
-      "description": {{ config.description | json_encode | safe }},
+      "description": {{ section.description | json_encode | safe }},
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Linux",
-      "url": "{{ config.base_url }}/",
+      "url": "{{ section.permalink }}",
       "downloadUrl": "{{ config.extra.repository }}/releases",
-      "softwareHelp": "{{ get_url(path='@/docs/getting-started.md') }}",
+      "softwareHelp": "{{ get_url(path='@/docs/getting-started.md', lang=lang) }}",
       "isBasedOn": { "@id": "{{ config.base_url }}/#project" },
+      "inLanguage": "{{ lang }}",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
     },
     {
       "@type": "FAQPage",
-      "@id": "{{ config.base_url }}/#faq",
+      "@id": "{{ section.permalink }}#faq",
+      "inLanguage": "{{ lang }}",
       "mainEntity": [
-        {%- for f in section.extra.faq %}
+        {%- for f in x.faq %}
         { "@type": "Question", "name": {{ f.q | json_encode | safe }}, "acceptedAnswer": { "@type": "Answer", "text": {{ f.a | json_encode | safe }} } }{% if not loop.last %},{% endif %}
         {%- endfor %}
       ]
@@ -33,74 +37,121 @@
 <link rel="stylesheet" href="{{ get_url(path='solar/charging.css') }}">
 <link rel="stylesheet" href="{{ get_url(path='peak/challenge.css') }}">
 {% endblock %}
+
 {% block content %}
+{%- set x = section.extra %}
 <section class="hero">
   <div class="hero-inner">
     <div class="hero-copy">
-      <p class="status-note"><strong>Experimental</strong> · pre-1.0 · APIs can change between releases</p>
-      <h1>Energy management for the <em>German grid.</em></h1>
-      <p>An open-source energy manager that charges the car, battery and hot water at the right hour and keeps to § 14a EnWG limits. For homes, buildings and industry, running locally.</p>
+      <p class="status-note">{{ x.status | safe }}</p>
+      <h1>{{ x.headline | safe }}</h1>
+      <p>{{ x.lead }}</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#solar-charging">Try solar EV charging</a>
-        <a class="btn btn-secondary" href="#peak-challenge">Try the peak challenge</a>
+        <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md', lang=lang) }}">{{ x.cta_primary }}</a>
+        <a class="btn btn-secondary" href="#simulators">{{ x.cta_secondary }}</a>
       </div>
     </div>
     <figure class="gateway-preview">
-      <a href="{{ get_url(path='@/docs/household.md') }}" aria-label="Explore the household gateway display">
-        <img src="{{ get_url(path='screens/glance-reduced.png') }}" width="2560" height="1600" fetchpriority="high" alt="At 17:30 the battery supplies the home during a grid reduction. Import reads 0.0 kW.">
+      <a href="{{ get_url(path='@/docs/household.md', lang=lang) }}" aria-label="{{ x.figure_label }}">
+        <img src="{{ get_url(path='screens/glance-reduced.png') }}" width="2560" height="1600" fetchpriority="high" alt="{{ x.figure_alt }}">
       </a>
-      <figcaption>Household wall display during a simulated grid reduction</figcaption>
+      <figcaption>{{ x.figure_caption }}</figcaption>
     </figure>
   </div>
 </section>
 
-<div class="home-simulators" id="simulators">
-  {% set embedded = true %}
-  {% set scenario = get_page(path="solar-charging.md") %}
-  {% include "partials/solar-charging.html" %}
-  {% set scenario = get_page(path="peak-challenge.md") %}
-  {% include "partials/peak-challenge.html" %}
-</div>
+<section class="proof" aria-label="{{ x.proof_label }}">
+  <dl class="proof-inner">
+    <div><dt>{{ config.extra.stat_rules }}</dt><dd>{{ x.proof_rules }}</dd></div>
+    <div><dt>{{ config.extra.stat_tests }}</dt><dd>{{ x.proof_tests }}</dd></div>
+    <div><dt>{{ config.extra.stat_crates }}</dt><dd>{{ x.proof_crates }}</dd></div>
+    <div><dt>{{ config.extra.stat_horizon | int / 4 }}</dt><dd>{{ x.proof_horizon }}</dd></div>
+  </dl>
+</section>
+
+<section class="band" aria-labelledby="authority">
+  <div class="band-inner">
+    <h2 id="authority">{{ x.authority_title }}</h2>
+    <p class="band-lead">{{ x.authority_lead }}</p>
+    <ol class="authority">
+      {%- for a in x.authority %}
+      <li><h3>{{ a.name }} <small>{{ a.when }}</small></h3><p>{{ a.text }}</p></li>
+      {%- endfor %}
+    </ol>
+    <p class="band-note">{{ x.authority_note }} <a href="{{ get_url(path='@/docs/architecture.md', lang=lang) }}">{{ x.authority_link }} →</a></p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="simulators-title">
+  <div class="band-inner band-head">
+    <h2 id="simulators-title">{{ x.simulators_title }}</h2>
+    <p class="band-lead">{{ x.simulators_lead }}</p>
+  </div>
+  <div class="home-simulators" id="simulators">
+    {% set embedded = true %}
+    {% if lang == config.default_language %}{% set suffix = "" %}{% else %}{% set suffix = "." ~ lang %}{% endif %}
+    {% set scenario = get_page(path="solar-charging" ~ suffix ~ ".md") %}
+    {% include "partials/solar-charging.html" %}
+    {% set scenario = get_page(path="peak-challenge" ~ suffix ~ ".md") %}
+    {% include "partials/peak-challenge.html" %}
+  </div>
+</section>
 
 <section class="band" aria-labelledby="systems">
   <div class="band-inner">
-    <h2 id="systems">Choose your edge system</h2>
+    <h2 id="systems">{{ x.systems_title }}</h2>
     <div class="systems-grid">
+      {%- for s in x.systems %}
       <section>
-        <h3>Home <small>HEMS</small></h3>
-        <p>Schedule EV charging, hot water and battery use around household goals, prices and grid limits. Inspect the meter at each quarter to see what the plan delivered.</p>
-        <a href="{{ get_url(path='@/docs/household.md') }}">Read the household guide</a>
-        <a href="{{ get_url(path='@/docs/simulation.md') }}#read-a-winter-day-with-storage">Read a winter meter day</a>
+        <h3>{{ s.name }} <small>{{ s.tag }}</small></h3>
+        <p>{{ s.text }}</p>
+        {%- for l in s.links %}
+        <a href="{{ get_url(path=l.path, lang=lang) }}{% if l.anchor %}#{{ l.anchor }}{% endif %}">{{ l.label }}</a>
+        {%- endfor %}
       </section>
-      <section>
-        <h3>Building <small>BEMS</small></h3>
-        <p>Compare two charging stations with the building’s feeder meter during a zone sensor fault, or explore how shared solar energy is allocated to tenants.</p>
-        <a href="{{ get_url(path='@/docs/simulation.md') }}#replay-a-building-handover">Replay a building handover</a>
-        <a href="{{ get_url(path='@/docs/simulation.md') }}#compare-community-allocations">Explore tenant allocation</a>
-      </section>
-      <section>
-        <h3>Industrial <small>CEMS</small></h3>
-        <p>Commission an OPC UA import meter, reconcile quarter-hour readings, or compare battery start times against a measured demand peak.</p>
-        <a href="{{ get_url(path='@/docs/devices.md') }}#commission-an-industrial-opc-ua-meter">Commission an OPC UA meter</a>
-        <a href="{{ get_url(path='@/docs/simulation.md') }}#check-a-shift-against-its-meter">Review a shift against its meter</a>
-      </section>
+      {%- endfor %}
     </div>
-    <nav aria-label="Fleet interfaces">
-      <p><a href="{{ get_url(path='@/docs/services.md') }}#fleet-administration-and-monitoring">Operator desk</a> · <a href="{{ get_url(path='@/docs/services.md') }}#investigate-meter-history">Meter history</a> · <a href="{{ get_url(path='@/docs/services.md') }}#household-departure-receipt">Household portal</a></p>
+    <nav aria-label="{{ x.fleet_label }}">
+      <p>{% for l in x.fleet %}<a href="{{ get_url(path=l.path, lang=lang) }}#{{ l.anchor }}">{{ l.label }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
     </nav>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="protocols">
+  <div class="band-inner">
+    <h2 id="protocols">{{ x.protocols_title }}</h2>
+    <p class="band-lead">{{ x.protocols_lead }}</p>
+    <ul class="protocols">
+      {%- for p in x.protocols %}
+      <li><strong>{{ p.name }}</strong><span>{{ p.text }}</span></li>
+      {%- endfor %}
+    </ul>
+    <p class="band-note"><a href="{{ get_url(path='@/docs/devices.md', lang=lang) }}">{{ x.protocols_link }} →</a> · <a href="{{ get_url(path='@/docs/emstest.md', lang=lang) }}">{{ x.protocols_test }} →</a></p>
   </div>
 </section>
 
 <section class="band faq-band" id="faq">
   <div class="band-inner faq-layout">
     <div>
-      <h2>Questions and answers</h2>
-      <a href="{{ get_url(path='@/docs/background.md') }}">German grid rules explained</a>
+      <h2>{{ x.faq_title }}</h2>
+      <a href="{{ get_url(path='@/docs/background.md', lang=lang) }}">{{ x.faq_link }}</a>
     </div>
     <div class="faq">
-      {% for f in section.extra.faq %}
+      {% for f in x.faq %}
       <details><summary>{{ f.q }}</summary><p>{{ f.a }}</p></details>
       {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta-band" aria-labelledby="cta">
+  <div class="band-inner">
+    <h2 id="cta">{{ x.cta_title }}</h2>
+    <p>{{ x.cta_text }}</p>
+    <pre class="cta-command"><code>{{ x.cta_command }}</code></pre>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md', lang=lang) }}">{{ x.cta_primary }}</a>
+      <a class="btn btn-secondary" href="{{ get_url(path='@/docs/_index.md', lang=lang) }}">{{ x.cta_docs }}</a>
     </div>
   </div>
 </section>

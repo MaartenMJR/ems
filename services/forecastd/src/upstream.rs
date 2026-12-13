@@ -58,7 +58,7 @@ impl Http {
     ///
     /// # Errors
     /// When the HTTP client cannot be built at all, or when `endpoint` would
-    /// carry this fleet's questions across a network in the clear (D85).
+    /// carry this fleet's questions across a network in the clear.
     pub fn new(
         endpoint: String,
         http: &ems_service::HttpSettings,

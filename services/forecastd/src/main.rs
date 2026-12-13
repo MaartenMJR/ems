@@ -53,7 +53,7 @@ async fn main() -> anyhow::Result<()> {
     // **Vital**: a forecastd whose fetch loop has died serves the same stale run
     // for ever and looks perfectly healthy doing it. `Health::vital` is what
     // makes `/livez` able to fail, which is the whole of what a liveness probe
-    // is for (D132).
+    // is for.
     health.vital(
         "fetch",
         signal.clone(),

@@ -97,7 +97,7 @@ async fn main() -> anyhow::Result<()> {
 
     // The curated Modul 3 catalogue, validated before a socket exists: a fleet
     // serving windows nobody may sell is a whole Netzgebiet priced against a
-    // tariff nobody may be billed on (D126, at scale).
+    // tariff nobody may be billed on, at scale.
     let catalogue = Arc::new(tariffd::Catalogue::curate(&settings.modul3)?);
     if !catalogue.is_empty() {
         tracing::info!(
@@ -134,7 +134,7 @@ async fn main() -> anyhow::Result<()> {
     // **Vital**: this is the loop every box in the fleet asks for a price curve
     // every five minutes. A tariffd whose fetch loop has died serves yesterday's
     // prices and answers `/livez` with a 200, so nothing restarts it and every
-    // household plans against a day that has already happened (D132).
+    // household plans against a day that has already happened.
     health.vital(
         "fetch",
         signal.clone(),

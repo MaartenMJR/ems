@@ -46,7 +46,7 @@ async fn main() -> anyhow::Result<()> {
 
     // The operator this daemon acts for, and the attenuated authority every
     // specialist runs under. `advisory` is the only constructor and it cannot
-    // widen, so "nothing an agent says moves a watt" is settled here (D118).
+    // widen, so "nothing an agent says moves a watt" is settled here.
     let scope = if settings.tenant == ems_service::auth::EVERY_TENANT {
         ems_service::SiteScope::Every
     } else {
@@ -118,7 +118,7 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(shutdown::on_signal(trigger));
 
     // **Vital**: a plane whose review loop has died goes on serving whatever it
-    // found last, dated, to an operator with no way to tell (D132, D146).
+    // found last, dated, to an operator with no way to tell.
     health.vital(
         "review",
         signal.clone(),

@@ -43,7 +43,7 @@ pub struct HistdSettings {
     /// A credential in a configuration file is one in an image, in a backup and
     /// eventually in a repository, and no orchestrator injects secrets that way
     /// — so what is configured is the *reference* and the value is resolved at
-    /// start-up (D82).
+    /// start-up.
     pub token: Option<Secret>,
     /// How often to try, seconds.
     ///
@@ -219,7 +219,7 @@ impl Outbox {
     /// this box's § 14a evidence — and the bearer token that writes it — across
     /// a network in the clear. That check was **missing** here while its
     /// neighbour twenty lines up had it: the same defect, on the endpoint that
-    /// carries the record a network operator asks about (D85).
+    /// carries the record a network operator asks about.
     pub fn new(
         settings: &HistdSettings,
         site: &ems_core::prelude::SiteId,

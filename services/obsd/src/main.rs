@@ -49,7 +49,7 @@ async fn main() -> anyhow::Result<()> {
     // nobody configured at all.
     // Flattened to (site, secret) pairs: `verify` reports *which* key signed a
     // report, and the site beside it is how `obsd` learns who sent it rather
-    // than believing what the payload claims (D114).
+    // than believing what the payload claims.
     let mut secrets: Vec<(String, ems_service::webhook::Webhook)> = Vec::new();
     for (site, keys) in &settings.webhook_secrets {
         for key in keys {
@@ -62,7 +62,7 @@ async fn main() -> anyhow::Result<()> {
 
     // Two households holding one key make "who signed this" unanswerable, and
     // the shape that answer takes — pick one and carry on — is the defect this
-    // whole mechanism exists to close (D114). A configuration error, refused
+    // whole mechanism exists to close. A configuration error, refused
     // here, rather than a report attributed to whichever site the fold happened
     // to see last.
     for (i, (site, key)) in secrets.iter().enumerate() {
@@ -125,8 +125,7 @@ async fn main() -> anyhow::Result<()> {
     ems_service::metrics::publish_pool(store.db());
 
     // **Vital**: a retention sweep that has died lets the fleet's days grow
-    // without bound, and the only symptom is a disk filling up months later
-    // (D132).
+    // without bound, and the only symptom is a disk filling up months later.
     health.vital(
         "retention",
         signal.clone(),

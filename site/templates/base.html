@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ config.default_language }}">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,7 @@
   {%- set meta_desc = page.description | default(value=config.description) %}
   {%- set meta_type = "article" %}
   {%- set meta_url = page.permalink %}
-{%- elif section is defined and section.relative_path != "_index.md" and section.title %}
+{%- elif section is defined and (section.relative_path | split(pat=".") | first) != "_index" and section.title %}
   {%- set meta_title = section.title ~ " · " ~ config.title %}
   {%- set meta_desc = section.description | default(value=config.description) %}
   {%- set meta_type = "website" %}
@@ -19,12 +19,21 @@
   {%- set meta_type = "website" %}
   {%- set meta_url = section.permalink %}
 {%- else %}
-  {%- set meta_title = "Page not found · " ~ config.title %}
-  {%- set meta_desc = "Find energy management guides, device setup and local demos in the ems documentation." %}
+  {%- set meta_title = trans(key="not_found", lang=lang) ~ " · " ~ config.title %}
+  {%- set meta_desc = trans(key="not_found_desc", lang=lang) %}
 {%- endif %}
 <title>{{ meta_title }}</title>
 <meta name="description" content="{{ meta_desc }}">
 {% if meta_url is defined %}<link rel="canonical" href="{{ meta_url }}">{% endif %}
+{%- if page is defined %}{% set translations = page.translations %}{% elif section is defined %}{% set translations = section.translations %}{% else %}{% set translations = [] %}{% endif %}
+{%- if translations | length > 1 %}
+{%- for t in translations %}
+<link rel="alternate" hreflang="{{ t.lang }}" href="{{ t.permalink }}">
+{%- if t.lang == config.default_language %}
+<link rel="alternate" hreflang="x-default" href="{{ t.permalink }}">
+{%- endif %}
+{%- endfor %}
+{%- endif %}
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d1116" media="(prefers-color-scheme: dark)">
@@ -32,7 +41,7 @@
 
 {% if meta_url is defined %}
 <meta property="og:site_name" content="{{ config.title }}">
-<meta property="og:locale" content="en_GB">
+<meta property="og:locale" content="{{ trans(key="og_locale", lang=lang) }}">
 <meta property="og:type" content="{{ meta_type }}">
 <meta property="og:url" content="{{ meta_url }}">
 <meta property="og:title" content="{{ meta_title }}">
@@ -40,12 +49,12 @@
 <meta property="og:image" content="{{ get_url(path='og.png') }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ems — energy management for the German grid">
+<meta property="og:image:alt" content="{{ trans(key="og_alt", lang=lang) }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ meta_title }}">
 <meta name="twitter:description" content="{{ meta_desc }}">
 <meta name="twitter:image" content="{{ get_url(path='og.png') }}">
-<meta name="twitter:image:alt" content="ems — energy management for the German grid">
+<meta name="twitter:image:alt" content="{{ trans(key="og_alt", lang=lang) }}">
 {% endif %}
 
 <link rel="icon" href="{{ get_url(path='favicon.svg') }}" type="image/svg+xml">
@@ -74,20 +83,23 @@
 {% block schema %}{% include "partials/schema.html" %}{% endblock %}
 </head>
 <body>
-<a class="skip" href="#content">Skip to content</a>
+<a class="skip" href="#content">{{ trans(key="skip", lang=lang) }}</a>
 
 <header class="site-header">
-  <nav class="site-nav" aria-label="Site">
-    <a class="brand" href="{{ get_url(path='@/_index.md') }}"{% if section is defined and section.relative_path == "_index.md" %} aria-current="page"{% endif %}><span class="mark" aria-hidden="true">⚡</span>ems</a>
+  <nav class="site-nav" aria-label="{{ trans(key="nav_site", lang=lang) }}">
+    <a class="brand" href="{{ get_url(path='@/_index.md', lang=lang) }}"{% if section is defined and (section.relative_path | split(pat=".") | first) == "_index" %} aria-current="page"{% endif %}><span class="mark" aria-hidden="true">⚡</span>ems</a>
     <div class="links">
-      <a href="{{ get_url(path='@/_index.md') }}#simulators">Simulators</a>
-      <a href="{{ get_url(path='@/docs/_index.md') }}"{% if section is defined and section.relative_path == "docs/_index.md" %} aria-current="page"{% endif %}>Documentation</a>
-      <a href="{{ get_url(path='@/docs/getting-started.md') }}"{% if page is defined and page.relative_path == "docs/getting-started.md" %} aria-current="page"{% endif %}>Get started</a>
-      <a href="{{ get_url(path='@/docs/background.md') }}"{% if page is defined and page.relative_path == "docs/background.md" %} aria-current="page"{% endif %}>Background</a>
+      <a href="{{ get_url(path='@/_index.md', lang=lang) }}#simulators">{{ trans(key="nav_simulators", lang=lang) }}</a>
+      <a href="{{ get_url(path='@/docs/_index.md', lang=lang) }}"{% if section is defined and (section.relative_path | split(pat=".") | first) == "docs/_index" %} aria-current="page"{% endif %}>{{ trans(key="nav_docs", lang=lang) }}</a>
+      <a href="{{ get_url(path='@/docs/getting-started.md', lang=lang) }}"{% if page is defined and (page.relative_path | split(pat=".") | first) == "docs/getting-started" %} aria-current="page"{% endif %}>{{ trans(key="nav_start", lang=lang) }}</a>
+      <a href="{{ get_url(path='@/docs/background.md', lang=lang) }}"{% if page is defined and (page.relative_path | split(pat=".") | first) == "docs/background" %} aria-current="page"{% endif %}>{{ trans(key="nav_background", lang=lang) }}</a>
     </div>
     <span class="spacer"></span>
-    <button id="theme-toggle" class="icon-btn" type="button" hidden aria-label="Colour theme">◐</button>
-    <a class="icon-btn" href="{{ config.extra.repository }}" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub">
+    {%- for t in translations %}{% if t.lang != lang %}
+    <a class="lang-switch" href="{{ t.permalink }}" hreflang="{{ t.lang }}" lang="{{ t.lang }}" title="{{ trans(key="lang_switch_label", lang=lang) }}">{{ trans(key="lang_switch", lang=lang) }}</a>
+    {%- endif %}{% endfor %}
+    <button id="theme-toggle" class="icon-btn" type="button" hidden aria-label="{{ trans(key="theme", lang=lang) }}" data-label="{{ trans(key="theme", lang=lang) }}">◐</button>
+    <a class="icon-btn" href="{{ config.extra.repository }}" rel="noopener" aria-label="{{ trans(key="source", lang=lang) }}" title="{{ trans(key="source", lang=lang) }}">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
     </a>
   </nav>
@@ -98,50 +110,50 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <div>
-      <h2>Start</h2>
+      <h2>{{ trans(key="footer_start", lang=lang) }}</h2>
       <ul>
-        <li><a href="{{ get_url(path='@/docs/getting-started.md') }}">Getting started</a></li>
-        <li><a href="{{ get_url(path='@/docs/background.md') }}">German grid basics</a></li>
-        <li><a href="{{ get_url(path='@/docs/architecture.md') }}">Architecture</a></li>
-        <li><a href="{{ get_url(path='@/docs/domain-model.md') }}">Domain model</a></li>
+        <li><a href="{{ get_url(path='@/docs/getting-started.md', lang=lang) }}">{{ trans(key="f_getting_started", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/background.md', lang=lang) }}">{{ trans(key="f_background", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/architecture.md', lang=lang) }}">{{ trans(key="f_architecture", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/domain-model.md', lang=lang) }}">{{ trans(key="f_domain", lang=lang) }}</a></li>
       </ul>
     </div>
     <div>
-      <h2>The rules</h2>
+      <h2>{{ trans(key="footer_rules", lang=lang) }}</h2>
       <ul>
-        <li><a href="{{ get_url(path='@/docs/grid-rules.md') }}">Grid rules</a></li>
-        <li><a href="{{ get_url(path='@/docs/tariffs.md') }}">Tariffs and prices</a></li>
-        <li><a href="{{ get_url(path='@/docs/flexibility.md') }}">Flexibility (S2)</a></li>
+        <li><a href="{{ get_url(path='@/docs/grid-rules.md', lang=lang) }}">{{ trans(key="f_grid", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/tariffs.md', lang=lang) }}">{{ trans(key="f_tariffs", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/flexibility.md', lang=lang) }}">{{ trans(key="f_flex", lang=lang) }}</a></li>
       </ul>
     </div>
     <div>
-      <h2>The control stack</h2>
+      <h2>{{ trans(key="footer_stack", lang=lang) }}</h2>
       <ul>
-        <li><a href="{{ get_url(path='@/docs/optimizer.md') }}">The planner</a></li>
-        <li><a href="{{ get_url(path='@/docs/forecasting.md') }}">Forecasting</a></li>
-        <li><a href="{{ get_url(path='@/docs/devices.md') }}">Devices and drivers</a></li>
+        <li><a href="{{ get_url(path='@/docs/optimizer.md', lang=lang) }}">{{ trans(key="f_planner", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/forecasting.md', lang=lang) }}">{{ trans(key="f_forecasting", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/devices.md', lang=lang) }}">{{ trans(key="f_devices", lang=lang) }}</a></li>
       </ul>
     </div>
     <div>
-      <h2>Running it</h2>
+      <h2>{{ trans(key="footer_running", lang=lang) }}</h2>
       <ul>
-        <li><a href="{{ get_url(path='@/docs/simulation.md') }}">Simulation</a></li>
-        <li><a href="{{ get_url(path='@/docs/services.md') }}">The fleet</a></li>
-        <li><a href="{{ get_url(path='@/docs/security.md') }}">Security</a></li>
+        <li><a href="{{ get_url(path='@/docs/simulation.md', lang=lang) }}">{{ trans(key="f_simulation", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/services.md', lang=lang) }}">{{ trans(key="f_fleet", lang=lang) }}</a></li>
+        <li><a href="{{ get_url(path='@/docs/security.md', lang=lang) }}">{{ trans(key="f_security", lang=lang) }}</a></li>
       </ul>
     </div>
     <div>
-      <h2>Project</h2>
+      <h2>{{ trans(key="footer_project", lang=lang) }}</h2>
       <ul>
-        <li><a href="{{ config.extra.repository }}" rel="noopener">Source</a></li>
+        <li><a href="{{ config.extra.repository }}" rel="noopener">{{ trans(key="f_repo", lang=lang) }}</a></li>
         <li><a href="https://hupe1980.github.io/open-utility-stack/" rel="external noopener">Open Utility Stack</a></li>
-        <li><a href="{{ config.extra.repository }}/releases" rel="noopener">Releases</a></li>
-        <li><a href="{{ config.extra.repository }}/releases.atom">Release feed</a></li>
+        <li><a href="{{ config.extra.repository }}/releases" rel="noopener">{{ trans(key="f_releases", lang=lang) }}</a></li>
+        <li><a href="{{ config.extra.repository }}/releases.atom">{{ trans(key="f_feed", lang=lang) }}</a></li>
       </ul>
     </div>
   </div>
   <div class="footer-legal">
-    <p>Licensed under <a href="{{ config.extra.repository }}/blob/main/LICENSE-MIT">MIT</a> or <a href="{{ config.extra.repository }}/blob/main/LICENSE-APACHE">Apache-2.0</a>.</p>
+    <p>{{ trans(key="licence", lang=lang) }} <a href="{{ config.extra.repository }}/blob/main/LICENSE-MIT">MIT</a> {{ trans(key="licence_or", lang=lang) }} <a href="{{ config.extra.repository }}/blob/main/LICENSE-APACHE">Apache-2.0</a>.</p>
   </div>
 </footer>
 

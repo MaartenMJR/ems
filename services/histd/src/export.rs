@@ -239,7 +239,7 @@ struct SettlementCutoff(#[serde(with = "time::serde::rfc3339::option")] Option<O
 /// whose Nachweis is a *promise* the one option nothing checked, and a household
 /// would have learnt that its levy privilege had lapsed from its network
 /// operator rather than from its own box. The planner refuses to schedule a
-/// simultaneous charge (D142); this is what says none happened.
+/// simultaneous charge; this is what says none happened.
 ///
 /// # Errors
 /// [`MispelExportError`] where the window is not a real calendar period, or the

@@ -24,7 +24,7 @@
 //! # It is not a fleet back-test
 //!
 //! Every realisation comes from `ems-sim`'s own generator, so the days share
-//! their statistics with the model that forecasts them (R23). What this measures
+//! their statistics with the model that forecasts them. What this measures
 //! is the **difference between two controllers on the same set of days**, which
 //! is a fair comparison and survives that objection; what it may not be used for
 //! is an absolute saving figure shown to a customer.

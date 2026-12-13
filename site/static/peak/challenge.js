@@ -2,7 +2,21 @@ import { modelExports } from "../simulation.js";
 
 const controls = document.getElementById("peak-controls");
 const example = document.getElementById("peak-example");
-const formatter = new Intl.NumberFormat("en-GB");
+const DE = document.documentElement.lang === "de";
+const formatter = new Intl.NumberFormat(DE ? "de-DE" : "en-GB");
+const TEXT = DE ? {
+  window: (elapsed, waiting, battery) => elapsed + " min vergangen · " + waiting + " min Warten · " + battery + " min Speicher",
+  over: kw => kw + " über dem Ziel", met: "Ziel erreicht",
+  equation: (kw, min, kwh) => kw + " für " + min + " Minuten liefern " + kwh + ".",
+  hide: "Zählerabschluss ausblenden", reveal: "Zählerabschluss zeigen",
+  meter: (kwh, kw) => "Ohne Speicher hat der Zähler in 15 Minuten " + kwh + " gemessen, im Mittel " + kw + ". Jede vermiedene kWh senkt den Viertelstundenmittelwert um 4 kW.",
+} : {
+  window: (elapsed, waiting, battery) => elapsed + " min elapsed · " + waiting + " min waiting · " + battery + " min on battery",
+  over: kw => kw + " over target", met: "Target met",
+  equation: (kw, min, kwh) => kw + " for " + min + " minutes delivers " + kwh + ".",
+  hide: "Hide the meter close", reveal: "Reveal the meter close",
+  meter: (kwh, kw) => "With the battery idle, the original meter recorded " + kwh + " over 15 minutes, an average of " + kw + ". Over 15 minutes, each 1 kWh of avoided import lowers the mean by 4 kW.",
+};
 const format = value => formatter.format(value);
 
 async function start() {
@@ -44,13 +58,13 @@ async function start() {
       mark.classList.toggle("waiting", remaining > result.minutes && remaining <= outcomes[0].minutes);
     }
     document.getElementById("peak-window").textContent =
-      (15 - outcomes[0].minutes) + " min elapsed · " + waiting + " min waiting · " + result.minutes + " min on battery";
+      TEXT.window(15 - outcomes[0].minutes, waiting, result.minutes);
     document.getElementById("peak-mean").textContent = format(result.mean) + " kW";
     const verdict = document.getElementById("peak-verdict");
-    verdict.textContent = result.excess > 0 ? format(result.excess) + " kW over target" : "Target met";
+    verdict.textContent = result.excess > 0 ? TEXT.over(format(result.excess) + " kW") : TEXT.met;
     verdict.className = result.excess > 0 ? "peak-over" : "peak-met";
     document.getElementById("peak-equation").textContent =
-      format(result.power) + " kW for " + result.minutes + " minutes delivers " + format(result.energy) + " kWh.";
+      TEXT.equation(format(result.power) + " kW", result.minutes, format(result.energy) + " kWh");
     reveal.hidden = false;
   }
   buttons.forEach((button, index) => button.addEventListener("click", () => select(index)));
@@ -58,9 +72,8 @@ async function start() {
   disclosure.addEventListener("click", () => {
     const opening = meter.hidden;
     disclosure.setAttribute("aria-expanded", String(opening));
-    disclosure.textContent = opening ? "Hide the meter close" : "Reveal the meter close";
-    meter.textContent = opening ? "With the battery idle, the original meter recorded " +
-      format(closedEnergy) + " kWh over 15 minutes, an average of " + format(closedMean) + " kW. Over 15 minutes, each 1 kWh of avoided import lowers the mean by 4 kW." : "";
+    disclosure.textContent = opening ? TEXT.hide : TEXT.reveal;
+    meter.textContent = opening ? TEXT.meter(format(closedEnergy) + " kWh", format(closedMean) + " kW") : "";
     meter.hidden = !opening;
   });
   // A visitor may have opened the worked example during a slow download.

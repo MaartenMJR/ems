@@ -24,7 +24,7 @@
 //! the one reading it has. [`seasonal_naive`] wants a *series* and a box with a
 //! series has a [`LoadProfile`](crate::load::LoadProfile) instead — which
 //! answers an empty cell from the same quarter hour on the day types it has
-//! seen, so the seasonal-naive idea runs there rather than here (D145). This one
+//! seen, so the seasonal-naive idea runs there rather than here. This one
 //! is published for an embedder holding a raw series and nothing else.
 
 use std::collections::BTreeMap;

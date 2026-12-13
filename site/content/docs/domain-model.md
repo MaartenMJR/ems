@@ -1,28 +1,19 @@
 +++
 title = "Energy units and site model"
-description = "Read power signs, quarter-hour intervals, electrical topology and device limits."
+description = "The ems-core site model: load-convention power signs, UTC quarter-hour slots on clock-change days, circuits, envelopes, setpoints and RC thermal models."
 weight = 5
 
 [extra]
 group = "Control and metering"
 +++
 
-`ems-core` is the vocabulary every other crate speaks. It holds **facts and no
-rules**: what a site is made of, what a quarter hour is, what a measurement and
-a command are. Whether a heat pump is a *steuerbare Verbrauchseinrichtung* under
-§ 14a is a rule and lives in [`ems-grid`](@/docs/grid-rules.md); what a
-kilowatt-hour costs is [`ems-tariff`](@/docs/tariffs.md); what to do about
-either is [`ems-optimizer`](@/docs/optimizer.md) and `ems-realtime`.
+`ems-core` is the vocabulary every other ems crate speaks. It defines what a site is made of, what a quarter hour is, and what a measurement, an envelope and a command are. It holds facts and no rules: whether a heat pump is a controllable consumer under § 14a EnWG is decided in [`ems-grid`](@/docs/grid-rules.md), what a kilowatt-hour costs in [`ems-tariff`](@/docs/tariffs.md), and what to do about either in [`ems-optimizer`](@/docs/optimizer.md) and `ems-realtime`.
 
-The regulatory vocabulary the workspace shares — `Fallgruppe`, the Bundesland
-calendar, the market identifiers — comes from
-[`metering`](https://github.com/hupe1980/metering), so hems and the metering
-layer can never disagree about what a quarter hour or a Fallgruppe is.
+The regulatory vocabulary shared across the workspace, such as `Fallgruppe` (the four kinds of controllable consumer), the Bundesland calendar and the market identifiers, comes from the [`metering`](https://github.com/hupe1980/metering) crate, so ems and the metering layer cannot disagree about what a quarter hour or a Fallgruppe is.
 
 ## One sign convention
 
-Every power and energy value uses the **load convention**: positive is power
-flowing *into* the thing being measured.
+Every power and energy value uses the **load convention**: positive is power flowing *into* the thing being measured.
 
 | Thing | Positive | Negative |
 |---|---|---|
@@ -32,52 +23,42 @@ flowing *into* the thing being measured.
 | Wallbox | charging the car | discharging it (V2H / V2G) |
 | Heat pump, hot-water tank, household load | consumption | — |
 
-`Site::balance_residual` compares the connection reading with the sum of asset powers. A persistent discrepancy can indicate an unmetered load or a reversed sign.
-
-At the connection this is the sign of [`flexibility`](https://docs.rs/flexibility), UFTP 3.1 and S2: consumption positive. With the `flexibility` feature, `ems-core` converts to and from `flexibility::Power`. The conversion into ems is exact. The conversion out refuses a fraction of a watt, unless you name a rounding with `Power::whole_watts`, and it refuses an open bound.
+At the connection, the reading equals the sum of the assets behind it:
 
 ```text
 grid connection power = sum of asset powers behind the connection
 ```
 
+`Site::balance_residual` returns the difference between the connection reading and that sum. A persistent residual points to an unmetered load or a reversed sign.
+
+The same sign is used by the [`flexibility`](https://docs.rs/flexibility) crate, UFTP 3.1 and S2: consumption is positive. With the `flexibility` feature, `ems-core` converts to and from `flexibility::Power`. The conversion into ems is exact. The conversion out refuses a fraction of a watt unless you name a rounding with `Power::whole_watts`, and it refuses an open bound.
+
 ## The quarter-hour grid, and the two days a year that are not 96 slots
 
-A `Slot` identifies a quarter-hour by its UTC start. Convert to Europe/Berlin when grouping receipts by local date or applying a wall-clock tariff. A local day can contain 92, 96 or 100 slots. In October, two observations labelled 02:15 can represent different instants and different prices.
+German metering, balancing and dynamic prices settle in 15-minute intervals. A `Slot` identifies one quarter hour by its UTC start. Convert to Europe/Berlin only to group receipts by local date or to apply a wall-clock tariff. A local day has 96 slots, except the spring clock change with 92 and the autumn one with 100. On the autumn night, two observations labelled 02:15 are different instants and can have different prices.
 
 ## Assets, and what an asset is not
 
-An `Asset` is a thing behind the connection point with an identity, a rating and
-a set of capabilities. The interesting ones are not the obvious ones.
+An `Asset` is a thing behind the connection point with an identity, a rating and a set of capabilities. Each type has a detail that is easy to get wrong:
 
-| Asset | The part that is easy to get wrong |
+| Asset | What to watch |
 |---|---|
-| `Battery` | asymmetric charge and discharge ratings, a **backup reserve** that is a promise, and round-trip efficiency that belongs in the *fill rate* rather than in the power |
-| `Evse` | a charge point is off, or at **at least 6 A per conductor** (IEC 61851). There is nothing in between, and a plan that trickles 500 W into it delivers nothing |
-| `HeatPump` | consumer control interface, compressor and auxiliary heater kW, cooling rating, and comfort band |
-| `DhwTank` | a store, not a second thermal model: three hundred litres between 45 and 60 °C are five kilowatt-hours of heat that can be bought hours before they are used. All five facts are the **installation's** — volume, heater, coefficient (1,0 for an immersion heater, 3,0 for a hot-water heat pump), standing loss, and the three temperatures. `t_set_c` is the one that is easy to misread: it bounds nothing the plan does, and it is where the household's own thermostat would sit with no manager at all — so it is what the *baseline* is held at, and therefore what the saving is measured against |
-| `PvArray` | its § 9 EEG status is a **declaration** about the installation, not an inference from its nameplate |
-| `FlexibleLoad` | `LoadKind::Shiftable` **carries** the `Programme` it will run, quarter hour by quarter hour |
+| `Battery` | Charge and discharge ratings differ. The **backup reserve** is a promise to the household. Round-trip efficiency belongs in the fill rate, not in the power. |
+| `Evse` | A charge point is either off or at **at least 6 A per conductor** (IEC 61851). A plan that trickles 500 W into it delivers nothing. |
+| `HeatPump` | The consumer control interface, compressor and auxiliary-heater kW, cooling rating and comfort band. |
+| `DhwTank` | A store of heat: 300 litres between 45 and 60 °C hold about 5 kWh that can be bought hours before use. Volume, heater, coefficient of performance (1.0 for an immersion heater, about 3.0 for a hot-water heat pump), standing loss and the three temperatures are facts of the installation. `t_set_c` bounds nothing the plan does: it is where the household's own thermostat would sit with no manager, so it sets the baseline the saving is measured against. |
+| `PvArray` | Its § 9 EEG status is a **declaration** about the installation, not an inference from its nameplate. |
+| `FlexibleLoad` | `LoadKind::Shiftable` **carries** the `Programme` it will run, quarter hour by quarter hour. |
 
-That last one is the clearest case of a fact the type system can make
-unrepresentable. A dishwasher's programme is *shaped* — two kilowatts to heat,
-two hundred watts to wash, two kilowatts again to dry. An appliance that
-announces flexibility and cannot say what shape it takes has told a manager
-nothing it can act on, so the shape is not optional.
+The shiftable load shows a fact the type system makes mandatory. A dishwasher's programme has a shape: two kilowatts to heat, two hundred watts to wash, two kilowatts again to dry. An appliance that offers flexibility without its shape gives a manager nothing to act on, so the shape is not optional.
 
 ### Wiring and mode are different questions
 
-`PhaseConnection` is what a device is **wired to**. `PhaseMode` is what it is
-**using right now**. Answering the second with the first is how an 11 kW wallbox
-drawing symmetrically on three conductors acquires the 4,6 kVA unbalance limit
-that only applies to a single-phase device — and loses two thirds of its
-charging power to a rule that was never about it.
+`PhaseConnection` is what a device is **wired to**. `PhaseMode` is what it is **using right now**. Confusing the two would give an 11 kW wallbox drawing symmetrically on three conductors the 4.6 kVA unbalance limit (VDE-AR-N 4100) that applies only to single-phase devices, and cost it two thirds of its charging power.
 
 ## The electrical tree
 
-A house is not a single busbar. A wallbox in the garage sits behind a
-sub-distribution board with its own cable and its own fuse, and everything behind
-that board is bounded by it — independently of, and usually well below, the main
-connection.
+A house is not a single busbar. A wallbox in the garage sits behind a sub-distribution board with its own cable and fuse, and everything behind that board is bounded by it, usually well below the main connection.
 
 <pre class="mermaid">
 flowchart TD
@@ -88,18 +69,14 @@ flowchart TD
   SB2 --> HP["Heat pump 8 kW"]
   SB2 --> DHW["Hot-water tank 2 kW"]
   R --> BAT["Battery 5 kW"]
-  R --> PV["Roof 9,8 kWp"]
+  R --> PV["Roof 9.8 kWp"]
 </pre>
 
-`Circuits` form a tree rooted at the grid connection, and the guard narrows every
-asset's interval by **every** limit on its path to the root. That is the same
-mechanism the § 14a and § 9 EEG limits use — they are simply limits that sit at
-the root. Load management that only knows the main fuse either trips the
-sub-board or leaves capacity unused, and there is no third option.
+`Circuits` form a tree rooted at the grid connection. The guard narrows every asset's interval by every limit on its path to the root. The § 14a and § 9 EEG limits use the same mechanism: they are limits at the root. Load management that only knows the main fuse either trips a sub-board or leaves capacity unused.
 
 ## Envelopes: every layer narrows, nobody widens
 
-Every layer of hems hands down an **interval** rather than a number.
+Every layer hands the next an **interval** of permitted power rather than a single number, and each layer can only narrow it.
 
 <pre class="mermaid">
 flowchart LR
@@ -109,84 +86,48 @@ flowchart LR
   D --> E["Device: what it will<br/>actually accept"]
 </pre>
 
-The idea is OpenEMS's — a scheduler that hands each controller an interval of
-possible solutions that later controllers can only shrink — made explicit. An
-`Envelope` has a `floor` and a `ceiling`, both of which may be either sign, and
-an **empty** interval is a real outcome rather than a bug: two rules that cannot
-both be satisfied. `Envelope::resolve` keeps the stricter *ceiling*, because
-exceeding a grid limit is worse than falling short of a floor.
+The idea follows OpenEMS, whose scheduler hands each controller an interval that later controllers can only shrink. An `Envelope` has a `floor` and a `ceiling`, either of which may be negative. An **empty** interval is a valid outcome, not a bug: it means two rules cannot both be satisfied. `Envelope::resolve` then keeps the ceiling, because exceeding a grid limit is worse than falling short of a floor.
 
-This is what makes “the grid limit was respected” an intersection rather than a
-code path somebody has to remember to write — see
-[Architecture](@/docs/architecture.md#the-guard).
+Respecting the grid limit is therefore an intersection of intervals, not a code path someone has to remember. [The guard](@/docs/architecture.md#the-guard)
 
 ## A command cannot exist without a reason
 
-Each setpoint carries a reason. Reasons identify the authority responsible for the request so a household can trace a command to its source.
+Every setpoint carries a reason, and every reason names the authority behind it, so a household can trace each command to its source. When requests conflict, the higher authority wins:
 
 | Authority | Example |
 |---|---|
-| `Guard` | A grid reduction or equipment limit |
+| `Guard` | A grid reduction or equipment limit. Nothing overrides it. |
 | `User` | A household pause or charging request |
 | `Cem` | An instruction from a named external energy manager |
-| `Plan` | The current slot’s battery target |
-| `Realtime` | Tracking the slot’s energy through a change in sunlight |
+| `Plan` | The current slot's battery target |
+| `Realtime` | Tracking the slot's energy through a change in sunlight |
 | `Fallback` | Local self-consumption without a current plan |
 
-A production ceiling lets an inverter generate any power up to the specified maximum. A target asks an asset to track a particular value. Drivers declare which forms they can deliver.
+A production ceiling lets an inverter generate any power up to the given maximum. A target asks an asset to track a particular value. Each driver declares which forms it can deliver.
 
 ### Non-finite values stop at the boundary
 
-The unit constructors are infallible and cheap, and `debug_assert!` finiteness.
-The gate that matters is where a number becomes an **action**: `Setpoint::new`
-refuses a non-finite command, so a NaN out of a broken driver or a degenerate
-solve can never reach a device.
+Unit constructors are infallible and cheap, and only `debug_assert!` finiteness. The check that matters sits where a number becomes an action: `Setpoint::new` refuses a non-finite command, so a NaN from a broken driver or a degenerate solve never reaches a device.
 
 ## The building is a store, and it is discretised exactly
 
-`ems-core::thermal` carries a two-mass RC model of the house: an air node with a
-time constant of about thirteen minutes, and a fabric node with one measured in
-days. The fabric usually stores several times what the household battery does,
-and it is free.
+`ems-core::thermal` models the house as a two-mass RC network: an air node with a time constant of about thirteen minutes, and a fabric node with one measured in days. The fabric usually stores several times what the household battery does, at no cost.
 
-It is stepped by an **exact zero-order hold** — the coefficients come from a
-matrix exponential — rather than by explicit Euler. At a quarter-hour step the
-explicit scheme gets the fast eigenvalue's *sign* wrong and the input gain 64 %
-too large, and is only conditionally stable. The exact step is a contraction at
-any step size, carries no discretisation error under the assumption a
-quarter-hour plan already makes, and is still linear in the heat input — which is
-what keeps the planner a linear program. [Planner thermal model](@/docs/optimizer.md#the-building-is-discretised-exactly-not-by-explicit-euler).
+The model is stepped by an **exact zero-order hold**, with coefficients from a matrix exponential, not by explicit Euler. At a quarter-hour step, explicit Euler gets the sign of the fast eigenvalue wrong, makes the input gain 64 % too large, and is only conditionally stable. The exact step is stable at any step size, adds no discretisation error under the assumptions a quarter-hour plan already makes, and stays linear in the heat input, which keeps the planner a linear program. [Planner thermal model](@/docs/optimizer.md#the-building-is-discretised-exactly-not-by-explicit-euler)
 
-The same `Rc2Discrete` serves the planner, the rule-based baseline it compares
-itself against, and the simulator that answers it. One model, and no way for the
-plan and the house to disagree about physics for numerical reasons.
+The same `Rc2Discrete` serves the planner, the rule-based baseline it is compared against and the simulator. With one model, the plan and the simulated house cannot disagree about physics for numerical reasons.
 
 ### The heat nobody paid for
 
-The model carries two more numbers: an effective **solar aperture** and a
-constant **internal gain** — the sun through the glazing, and the people, the
-cooking and everything electric that ends up warm. Both are identified from the
-household's own record along with the fabric.
+The model has two more parameters, both identified from the household's own record together with the fabric: an effective **solar aperture** (sun through the glazing) and a constant **internal gain** (people, cooking and every electrical load that ends up as heat).
 
-They are first-order, not a refinement. The average archetype loses
-`(21 − T_out) / 6` kW, which is 2,7 kW at 5 °C outdoors; a clear March noon puts
-about 550 W/m² on a vertical south plane, and 4,5 m² of aperture turns that into
-2,5 kW, with the internal gains another 0,45. **On the days a heating plan is
-most worth making, the free heat exceeds the demand**, and in January it is about
-half of it. A plan without it heats a room the sun is already warming and pays
-the comfort slack for the overshoot — the opposite of the way a conservative
-omission would be wrong.
+They are first-order effects. The average German single-family archetype loses `(21 − T_out) / 6` kW, which is 2.7 kW at 5 °C outdoors. A clear March noon puts about 550 W/m² on a vertical south-facing plane; through 4.5 m² of aperture that is 2.5 kW, with internal gains adding another 0.45 kW. **On the days a heating plan is most worth making, free heat exceeds the demand**, and in January it covers about half of it. A plan that ignored it would heat a room the sun is already warming and pay the comfort penalty for the overshoot.
 
-It costs the programme nothing: the state equation is already linear in the heat
-input, and free heat is a *known constant* per slot rather than a decision, so it
-is an offset on the right-hand side.
+Including it costs the linear program nothing: free heat is a known constant per slot, not a decision, so it is an offset on the right-hand side of the state equation.
 
 ## Everything takes time as a parameter
 
-No function in `ems-core` reads a clock, opens a socket, spawns a task or
-contains `unsafe`. `just purity` fails the build if it — or any of the other nine
-domain crates — reaches for one. That is what makes a whole winter day, DST
-transition included, a unit test that runs in milliseconds.
+No function in `ems-core` reads a clock, opens a socket, spawns a task or contains `unsafe`. `just purity` fails the build if `ems-core` or any of the other nine domain crates does. That is what makes a whole winter day, including a clock change, a unit test that runs in milliseconds.
 
 ```rust
 use ems_core::prelude::*;

@@ -613,7 +613,7 @@ mod modelled_production_tests {
 
     /// **The path a box on a wall runs, scored rather than merely exercised.**
     ///
-    /// This is the seam that hid a 2,7× error for months (D172).
+    /// This is the seam that hid a 2,7× error for months.
     /// `modelled_production` is what a real household's plan is built on — a
     /// global horizontal irradiance from `forecastd`, transposed onto this roof
     /// — and every reference day takes the *other* path, `clear_sky_power`
@@ -635,7 +635,7 @@ mod modelled_production_tests {
     /// pitch against no pitch, with the same cell temperature, the same system
     /// losses and the same inverter on both sides. Reading it off a
     /// direct-current reference made it a test of the transposition *and* the
-    /// inverter at once, which is how adding an inverter (D194) broke a test
+    /// inverter at once, which is how adding an inverter broke a test
     /// about the sky.
     #[test]
     fn an_overcast_winter_day_does_not_out_produce_the_light_that_fell_on_it() {
@@ -687,7 +687,7 @@ mod modelled_production_tests {
     /// clear-sky model, so the two production paths are the same physics reached
     /// two ways. Holding them to each other is what stops one of them drifting
     /// while the suite watches only the other — the same discipline the two
-    /// § 14a state machines are held to (D167).
+    /// § 14a state machines are held to.
     #[test]
     fn the_two_production_paths_agree_where_they_describe_the_same_sky() {
         let array = array();

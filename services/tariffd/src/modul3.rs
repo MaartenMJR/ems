@@ -3,7 +3,7 @@
 //! There is no machine-readable national format for a Zählzeitdefinition: each
 //! network operator publishes a PDF or an Excel sheet, and somebody transcribes
 //! it. A box can carry its own operator's calendar (`hemsd`'s
-//! `[tariff.modul3]`, D126) and that is right for one household; at fleet scale
+//! `[tariff.modul3]`) and that is right for one household; at fleet scale
 //! the same transcription should happen **once per Netzgebiet**, be checked
 //! once, and be served to every box behind that operator. This module is that
 //! catalogue.
@@ -12,7 +12,7 @@
 //!
 //! Every entry is validated against the BDEW Anwendungshilfe
 //! ([`ems_grid::modul3::Modul3Calendar::assess`]) when the daemon starts, and
-//! a violation is a start-up **error**. The argument is D126's, scaled up: a
+//! a violation is a start-up **error**. The argument is the box's own, scaled up: a
 //! box that came up on a broken calendar prices one household's year in windows
 //! nobody may sell; a fleet service that served one prices a whole Netzgebiet's.
 //! `Unknown` is not a refusal — the delivery-point preconditions of § 1 are

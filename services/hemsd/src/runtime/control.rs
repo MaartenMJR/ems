@@ -99,7 +99,7 @@ pub struct Status {
     /// Distinct from `assumed_available`, which is the *generation* side and
     /// comes from the drivers — an inverter that cannot say what it could
     /// produce. Two faults with two remedies, so reporting one of them is
-    /// reporting neither (R20, D182).
+    /// reporting neither.
     pub assumed_nominal: Vec<AssetId>,
     /// Devices that answered their last setpoint and did not act on it, with
     /// what they said about it.
@@ -157,7 +157,7 @@ pub struct Status {
     /// rather than a reservation: planning around it was built, measured on four
     /// scenarios and removed, because a § 14a reduction lands in the evening
     /// peak — which is exactly where a dynamic tariff has already told the plan
-    /// not to be (D129).
+    /// not to be.
     pub exposure: Option<Exposure>,
     /// What a connected Customer Energy Manager is doing, where one is
     /// connected. Empty on a box with no S2 surface.
@@ -253,7 +253,7 @@ pub struct Managed {
     /// itself once each slot has happened.
     ///
     /// The forecast that was **acted on**, not a fresh one: a score of a band
-    /// nobody planned against says nothing about the plan (D117).
+    /// nobody planned against says nothing about the plan.
     pub bands: Arc<tokio::sync::RwLock<crate::runtime::day::PublishedBands>>,
     /// The outdoor temperature the plan was made against, by slot.
     ///
@@ -435,7 +435,7 @@ fn carried_from(started: OffsetDateTime) -> Carried {
         local_day: ems_core::calendar::local_day(started),
         // A box that has just started did not watch the earlier part of today,
         // and saying so is the difference between "nothing went wrong" and
-        // "nobody was looking" (D116).
+        // "nobody was looking".
         unplanned: crate::runtime::day::Unplanned::resumed(),
         clipping: crate::runtime::day::Clipping::default(),
         feed_in: crate::runtime::day::FeedIn::default(),
@@ -709,8 +709,8 @@ fn meter(managed: &Managed, carried: &mut Carried, observed: &Observed, seconds:
     let hours = seconds / 3600.0;
     carried.pv_wh += pv.get() * hours;
     // Whether anything was *read* — a roof nobody metered did not produce
-    // nothing, and the quarter-hour record says `None` rather than nought
-    // (D124). Kept apart from `samples`, which counts what the *load* teacher
+    // nothing, and the quarter-hour record says `None` rather than nought.
+    // Kept apart from `samples`, which counts what the *load* teacher
     // saw.
     carried.pv_samples += u32::from(measured_pv.is_some());
     carried.load_wh += load.get() * hours;
@@ -829,7 +829,7 @@ async fn close_the_day(
     // The roof's own day, closed here because this is the one place that knows a
     // **local** day is over. It is deliberately outside the `store` guard below:
     // a household whose array has stopped should be told whether or not the
-    // evidence store is writable, and the two failures are unrelated (D199).
+    // evidence store is writable, and the two failures are unrelated.
     let roof = learned.lock().await.close_roof_day();
     carried.roof_health = Some(roof);
     if let ems_forecast::Health::Degraded {
@@ -890,7 +890,7 @@ async fn close_the_day(
                 format!("ems://sites/{site}"),
                 // Derived from what the report is *about*, so a box that
                 // recomputes a day is correcting one message rather than
-                // sending a second (D110).
+                // sending a second.
                 format!("{site}:{finished}"),
                 now,
                 site.as_str(),
@@ -987,7 +987,7 @@ async fn register(
 
     // The roof is recorded **beside** the registers rather than inside them: the
     // MiSpeL set is the Festlegung's own and `Z2E¼` is the storage system's
-    // generation, not the sun's (D124). `None` would be a box with no production
+    // generation, not the sun's. `None` would be a box with no production
     // measurement; this one has been accumulating the meter all quarter hour.
     let recorded = crate::store::Recorded {
         registers: quarter,
@@ -1070,7 +1070,7 @@ async fn teach(
     // against. This is the one half of the fleet's forecast picture a box can
     // produce honestly, and without it twenty independent *real* days would
     // never reach `obsd` — so `forecast_is_calibrated` could only ever be true
-    // of simulations (D117).
+    // of simulations.
     if carried.has_forecast_actuals(period) {
         let published = managed.bands.read().await;
         carried
@@ -1398,8 +1398,8 @@ struct Carried {
     /// `storage_samples` is the denominator that decides whether they are
     /// reported at all. Zero is a box with no battery meter — which is a
     /// different fact from a battery that stood still, and the difference is
-    /// exactly what A4 turns on (D124's argument, applied to the register the
-    /// Festlegung asks for rather than to the roof).
+    /// exactly what A4 turns on (the roof's argument, applied to the register
+    /// the Festlegung asks for).
     storage_draw_wh: f64,
     storage_feed_wh: f64,
     storage_samples: usize,
@@ -1603,7 +1603,7 @@ async fn tick(
     // Counted here rather than derived from the plan's age on the screen: the
     // screen answers "how stale is the plan now", and the fleet asks "how much
     // of the day did this box spend without one" — which is a sum over ticks and
-    // cannot be recovered from a single instant (D116).
+    // cannot be recovered from a single instant.
     carried.unplanned.tick(
         plan.is_some(),
         u32::try_from(period.as_secs()).unwrap_or(u32::MAX),

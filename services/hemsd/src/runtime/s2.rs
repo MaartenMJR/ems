@@ -31,7 +31,7 @@
 //! binds one socket and `matched-path` labels the route rather than every
 //! asset's name.
 //!
-//! # It does not obey; it asks (D143)
+//! # It does not obey; it asks
 //!
 //! A decoded instruction becomes a [`ems_realtime::CemRequest`] in a map the
 //! control loop reads, and the arbiter treats it as one more voice with an
@@ -43,7 +43,7 @@
 //! # Who may connect, and what that bounds
 //!
 //! A manager presents a credential the household issued it **by name**, which it
-//! can list and withdraw (`runtime::access`, D185, D188). This route is inside
+//! can list and withdraw (`runtime::access`). This route is inside
 //! the same gate as every other one the daemon adds.
 //!
 //! The ranking is what bounds the worst case: everything a connected manager

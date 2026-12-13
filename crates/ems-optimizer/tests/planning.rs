@@ -19,7 +19,7 @@ use ems_optimizer::{DhwTarget, Risk};
 /// `Problem::solve_budget_s` is a wall-clock budget, so an assertion comparing
 /// two solves compares two *incumbents* and passes or fails by machine load.
 /// Zero here, which is what that field's own documentation asks of anything
-/// reproducible, and this wrapper is the only way in (D210).
+/// reproducible, and this wrapper is the only way in.
 fn solve(
     problem: &ems_optimizer::model::Problem<'_>,
     names: &AssetNames,
@@ -2671,7 +2671,7 @@ fn reversible(indoor_c: f64) -> ThermalModel {
 /// nothing to do about it. A reversible unit is what most new German
 /// installations now are — the GEG made a heat pump the default heating system
 /// in January 2026 and the KfW subsidy covers the cooling function when it is —
-/// so "nothing can be done" was a modelling gap rather than a fact (D202).
+/// so "nothing can be done" was a modelling gap rather than a fact.
 #[test]
 fn a_reversible_unit_cools_a_house_that_is_too_warm() {
     let h = horizon(32);
@@ -2772,7 +2772,7 @@ fn a_reversible_unit_never_heats_and_cools_at_once() {
 /// real kilowatts, so under a binding feed-in ceiling — where the surplus they
 /// burn would otherwise be curtailed, and curtailment is priced — the pair is
 /// strictly profitable. A physically impossible operating point no driver could
-/// carry out (D208).
+/// carry out.
 #[test]
 fn a_reversible_unit_is_never_asked_to_heat_and_cool_at_once() {
     let h = horizon(8);
@@ -2809,7 +2809,7 @@ fn a_reversible_unit_is_never_asked_to_heat_and_cool_at_once() {
 /// The same shape on the other pair that cancels: charging X and discharging X
 /// leaves the state of charge where it was and destroys the round-trip loss,
 /// which empties a pack for nothing — and a pack with room absorbs surplus that
-/// would otherwise be curtailed (D214).
+/// would otherwise be curtailed.
 #[test]
 fn a_battery_is_never_asked_to_charge_and_discharge_at_once() {
     let h = horizon(8);

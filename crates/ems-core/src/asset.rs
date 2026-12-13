@@ -44,17 +44,17 @@ impl Capabilities {
     // declared on a fixed three-phase connection is a charge point asked to
     // switch that cannot.
     //
-    // There is no `BIDIRECTIONAL` or `IDENTIFY` either, and there were until
-    // D196. Both were declared, neither was ever set by a driver and neither was
+    // There is no `BIDIRECTIONAL` or `IDENTIFY` either, and there were
+    // once. Both were declared, neither was ever set by a driver and neither was
     // ever read by a control path: the only code that mentioned them was one
     // test composing them out of nothing to check that `contains` works. A
     // capability granted and never checked is the defect this workspace keeps
-    // finding (D188), and a capability granted by nobody is one layer worse —
+    // finding, and a capability granted by nobody is one layer worse —
     // the reader believes the arbiter knows whether a device can export, and it
     // does not. Whether an asset is bidirectional is already answered where it
     // is used, by [`Asset::ratings`] having a negative floor; whether one can be
     // made to blink is a commissioning concern with no commissioning tool behind
-    // it yet. Both can come back the day something reads them (D184's rule).
+    // it yet. Both can come back the day something reads them, and not before.
 
     /// No capabilities.
     pub const NONE: Self = Self(0);

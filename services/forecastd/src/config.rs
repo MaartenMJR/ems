@@ -35,7 +35,7 @@ impl Location {
 pub struct Settings {
     /// The shared daemon settings.
     /// A **table** rather than a flattened set of top-level keys, so every
-    /// daemon in this workspace is configured the same way (D160). The
+    /// daemon in this workspace is configured the same way. The
     /// environment override is unaffected — it goes through `AsMut<Settings>`
     /// rather than through the file's shape.
     #[serde(default)]

@@ -6,7 +6,7 @@
 //! rather than a thing somebody hopes.
 //!
 //! The days come from [`crate::store`]; this is the arithmetic over whatever it
-//! is handed (D157).
+//! is handed.
 
 use std::collections::BTreeMap;
 
@@ -98,7 +98,7 @@ impl Fleet {
     /// answer where "which households" cannot be a parameter the caller
     /// chooses: it carries the **named list** of those that did not respect a
     /// network operator's reduction, so a scope that leaked would hand one
-    /// tenant another's compliance incidents (D112).
+    /// tenant another's compliance incidents.
     ///
     /// `sites` counts the households in scope rather than the households on
     /// record, because a denominator that included somebody else's would make
@@ -137,10 +137,10 @@ impl Fleet {
                 // is a *counterfactual* — an upper bound, or a baseline nobody
                 // re-ran — and neither says anything about how much of its own
                 // electricity a household made. Tying it to `measured_days`
-                // meant a fleet of real boxes, which never carry economics
-                // (D116), reported a self-sufficiency of **nought** while every
+                // meant a fleet of real boxes, which never carry economics,
+                // reported a self-sufficiency of **nought** while every
                 // one of them was reporting a perfectly good figure from its own
-                // three meters (D127).
+                // three meters.
                 summary.self_sufficiency += day.self_sufficiency;
                 match (day.saving_eur(), day.bill_saving_eur()) {
                     (Some(saving), Some(bill)) if day.is_measurable() => {
@@ -522,7 +522,7 @@ mod what_a_real_box_reports {
         // …and the **metered** half is still reported. Self-sufficiency shared
         // `measured_days` as its denominator, so a fleet of real households — the
         // only kind there will ever be — published nought while every box was
-        // reporting 31 % off its own three meters (D127). A saving is a
+        // reporting 31 % off its own three meters. A saving is a
         // counterfactual; how much of its own electricity a house made is not.
         assert!(
             (summary.self_sufficiency - 0.31).abs() < 1e-9,

@@ -25,7 +25,7 @@ const OPERATOR: &str = "tok-operator";
 ///
 /// `day` is **how many days ago**, not a calendar date, and that is not a
 /// stylistic choice: the fleet view is a *window* — `keep_days` back from today
-/// — because the retention sweep deletes outside the same window (D157). A
+/// — because the retention sweep deletes outside the same window. A
 /// fixture on a fixed date would drift out of it and the test would start
 /// failing on a Tuesday for a reason nobody changed.
 fn good_day(site: &str, days_ago: u8) -> DayKpis {
@@ -555,7 +555,7 @@ async fn a_box_cannot_report_a_day_as_another_household() {
 }
 
 /// The retention window is a `DELETE` an operator can ask questions of, and the
-/// record survives the process that wrote it (D157).
+/// record survives the process that wrote it.
 #[tokio::test]
 async fn the_window_is_bounded_and_the_oldest_days_go_first() {
     let fixture = ems_service::testdb::Postgres::start(obsd::store::MIGRATIONS).await;
@@ -641,7 +641,7 @@ async fn the_fleets_record_outlives_the_process_that_collected_it() {
 
 /// A scope reaches the **query**, not just the summary.
 ///
-/// D112 says an aggregate is computed *within* the caller's scope rather than
+/// A site scope says an aggregate is computed *within* the caller's scope rather than
 /// filtered afterwards, and for as long as the fleet was a map in memory that
 /// distinction cost nothing. It is a database now, and reading every household's
 /// day reports through one tenant's request to discard most of them afterwards

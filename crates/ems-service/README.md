@@ -28,7 +28,7 @@ curl -s localhost:7979/readyz
 | `/version` | Which build is running. |
 | `/metrics` | Request counts and latencies, OpenMetrics text. |
 
-Set `[service].operations` to serve these four on their own plain-HTTP listener for the orchestrator and the scraper; the public port then no longer answers them. Without it, the public port does, which suits a single box on loopback. The default `listen` is loopback: exposing a daemon is a decision the operator writes down.
+Set `[service].operations` to serve these four on their own plain-HTTP listener for the orchestrator and the scraper; the public port then does not answer them. Without it, the public port does, which suits a single box on loopback. The default `listen` is loopback: exposing a daemon is a decision the operator writes down.
 
 Keep liveness and readiness apart. An unavailable upstream makes a service unready while its polling loop is healthy, and restarting it then would interrupt the recovery.
 
@@ -42,6 +42,6 @@ Keep liveness and readiness apart. An unavailable upstream makes a service unrea
 
 [Guide](https://hupe1980.github.io/ems/docs/service-shell/)
 
-## License
+## Licence
 
 MIT OR Apache-2.0

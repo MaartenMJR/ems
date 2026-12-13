@@ -303,16 +303,14 @@ async fn the_findings_are_about_the_days_obsd_actually_named() {
 
 // ── The golden run (A6) ─────────────────────────────────────────────────────
 //
-// A review recorded by an earlier build and committed: the journal is the
-// frozen input, the answers it gave are the frozen output. Today's code
-// replays it strictly — a changed effect key is a divergence — and must
-// re-derive the same answers. A deliberate change re-records both with
+// A review recorded by an earlier build and committed. A strict replay takes
+// every effect from the journal and fails when today's code returns a
+// different answer, naming the run and the first differing JSON pointer. A
+// deliberate change re-records it with
 // `AGENTD_BLESS_GOLDEN=1 cargo test -p agentd --test review golden`.
 
-fn golden(name: &str) -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/golden")
-        .join(name)
+fn golden() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/review.jsonl")
 }
 
 async fn bless() {
@@ -324,20 +322,11 @@ async fn bless() {
         .await
         .expect("the fleet was read");
     let runs: Vec<_> = reviewed.iter().map(|r| r.run).collect();
-    let answers: Vec<serde_json::Value> = reviewed
-        .iter()
-        .map(|r| serde_json::to_value(&r.proposal).unwrap())
-        .collect();
-    std::fs::create_dir_all(golden("")).unwrap();
-    let file = std::fs::File::create(golden("review.jsonl")).unwrap();
+    std::fs::create_dir_all(golden().parent().unwrap()).unwrap();
+    let file = std::fs::File::create(golden()).unwrap();
     agentplane::export::to_jsonl(&journal, &cases, &runs, std::io::BufWriter::new(file))
         .await
         .expect("the journal is written");
-    std::fs::write(
-        golden("review.expected.json"),
-        serde_json::to_string_pretty(&answers).unwrap() + "\n",
-    )
-    .unwrap();
 }
 
 #[tokio::test]
@@ -345,30 +334,19 @@ async fn the_golden_run_replays_to_the_answers_it_gave() {
     if std::env::var_os("AGENTD_BLESS_GOLDEN").is_some() {
         bless().await;
     }
-    let file = std::fs::File::open(golden("review.jsonl")).expect("the golden journal");
+    let file = std::fs::File::open(golden()).expect("the golden journal");
     let source = agentplane::export::open_for_replay(std::io::BufReader::new(file))
         .await
         .expect("the golden journal rebuilds to its own checkpoint");
     let runtime = agentd::runtime(source.store.clone() as Arc<dyn JournalStore>);
-    let expected: Vec<serde_json::Value> =
-        serde_json::from_str(&std::fs::read_to_string(golden("review.expected.json")).unwrap())
-            .unwrap();
-    assert_eq!(
-        source.runs.len(),
-        expected.len(),
-        "one answer per recorded run"
-    );
+    assert!(!source.runs.is_empty(), "the golden journal holds runs");
 
-    for (run, answer) in source.runs.iter().zip(&expected) {
-        let replayed = runtime
+    for run in &source.runs {
+        runtime
             .replay(*run, agentplane::prelude::Mode::Strict)
             .await
-            .unwrap_or_else(|e| panic!("run {run} no longer replays: {e}"));
-        let again = replayed.output.expect("an answer").peek().clone();
-        assert_eq!(
-            &again, answer,
-            "run {run} re-derives a different answer from the same input; if that is the \
-             intended change, re-record with AGENTD_BLESS_GOLDEN=1"
-        );
+            .unwrap_or_else(|e| {
+                panic!("{e}; if that is the intended change, re-record with AGENTD_BLESS_GOLDEN=1")
+            });
     }
 }

@@ -89,7 +89,7 @@ use crate::model::{EvSession, Problem};
 ///
 /// `ems-core`'s, not a local `0.25`: four crates were each carrying their own
 /// copy of this quarter, and a rate written per tick is right at exactly one
-/// cadence (D140).
+/// cadence.
 const DT_HOURS: f64 = ems_core::prelude::SLOT_HOURS;
 
 /// What to assume a kilowatt-hour costs where the price stack does not reach.
@@ -1045,7 +1045,7 @@ fn building_variables(problem: &Problem<'_>, vars: &mut ProblemVariables, v: &mu
             // the two have different efficiencies and different ratings. What
             // keeps them apart is `cool_on` and the two rows in `building`;
             // without those the pair is a dump load wherever electricity has
-            // non-positive marginal cost (D208).
+            // non-positive marginal cost.
             v.cool
                 .push(vars.add(variable().min(0.0).max(t.heat_pump.max_cooling.get())));
             // Wide bounds on the temperatures: the comfort band is a *soft*
@@ -1085,7 +1085,7 @@ fn building_variables(problem: &Problem<'_>, vars: &mut ProblemVariables, v: &mu
 /// `g_in · g_out = 0` is a disjunction and no inequality implies it — the mirror
 /// of the export bound is algebraically the export bound (see [`balance`]) — so
 /// the direction is a binary, declared **only in the slots that can pay for the
-/// round trip**. On a modern feed-in tariff that is none of them (D120).
+/// round trip**. On a modern feed-in tariff that is none of them.
 fn direction_binary(
     problem: &Problem<'_>,
     vars: &mut ProblemVariables,
@@ -1133,7 +1133,7 @@ fn direction_binary(
 /// taking all 3, the meter runs and every kilowatt-hour in that battery is grey.
 ///
 /// So it is a binary — one per slot per future, and **only** for a household
-/// that asked for it (D142). A battery that may take grid energy gets the model
+/// that asked for it. A battery that may take grid energy gets the model
 /// unchanged, which is every household in the reference set and is what keeps
 /// their figures comparable with the ones measured before this existed.
 fn charge_source_binary(
@@ -1161,8 +1161,7 @@ fn charge_source_binary(
 /// `1` charging, `0` discharging. **One pack cannot do both**: charging X and
 /// discharging X leaves the state of charge where it was and destroys the
 /// round-trip loss, which is a way to empty a pack for free — and a pack with
-/// room in it absorbs surplus that would otherwise be curtailed, which is priced
-/// (D214).
+/// room in it absorbs surplus that would otherwise be curtailed, which is priced.
 ///
 /// Per **future** rather than shared, for the reason `exporting` is: this is
 /// physics rather than a commitment, and a bright afternoon fills a pack where a
@@ -1188,7 +1187,7 @@ fn battery_direction_binary(
     // Omitting it is sound: the point being priced is the one the mixed-integer
     // solve chose, that point satisfies exclusivity by construction, and a slack
     // constraint changes no dual. What the dual pass still cannot see is relief
-    // whose value lies in changing a discrete decision (R39).
+    // whose value lies in changing a discrete decision.
     if pins.is_some() {
         return None;
     }
@@ -1304,8 +1303,8 @@ fn cooling_binary(
     }
     match pins {
         // The dual pass is a linear program — Clarabel holds no integers — so
-        // every binary becomes the constant the mixed-integer solve chose. D42's
-        // rule, and forgetting it here is a panic rather than a wrong number,
+        // every binary becomes the constant the mixed-integer solve chose. That is
+        // the rule, and forgetting it here is a panic rather than a wrong number,
         // which is the right way round.
         Some(p) => {
             let cooling = p.cool_on.get(k).copied().unwrap_or(0.0);
@@ -1885,7 +1884,7 @@ fn storage<M: SolverModel>(
                 - vars.b_dis[k] * (DT_HOURS / b.efficiency_discharge)
     )));
     if let Some(charging) = vars.charging[k] {
-        // One pack, one direction (D214).
+        // One pack, one direction.
         model = model.with(constraint!(vars.b_ch[k] <= charging * b.max_charge.get()));
         model = model.with(constraint!(
             vars.b_dis[k] <= (1.0 - charging) * b.max_discharge.get()
@@ -2284,7 +2283,7 @@ fn building<M: SolverModel>(
     // **One compressor, one direction.** The pair cancels thermally and adds
     // electrically, so without these rows it is a dump load — strictly
     // profitable wherever electricity has non-positive marginal cost, which is a
-    // binding § 9 EEG ceiling or a negative-price quarter hour (D208).
+    // binding § 9 EEG ceiling or a negative-price quarter hour.
     //
     // Stated per future because `hp` and `cool` are recourse variables, over a
     // shared binary — the same shape as the compressor's own on/off rows below.
@@ -2589,7 +2588,7 @@ impl Unmanaged {
         // the cooling function uses it when the room is already too warm; a plan
         // uses it when the roof is paying for it. That difference is what is
         // being measured, and leaving the baseline unable to cool would credit
-        // the planner with the *hardware* — D195, in the other direction.
+        // the planner with the *hardware* — the battery argument, in the other direction.
         let (full, per_watt_kw, hold) =
             if t.heat_pump.is_reversible() && off.indoor_c > t.comfort_max_c {
                 (
@@ -2642,7 +2641,7 @@ impl Unmanaged {
         // one. A tank on a plain thermostat sits where the installer set it all
         // day and never uses the store as a store, which is what makes it a
         // baseline; a baseline that held the water hotter than the household
-        // asks for would credit the manager with the difference (D183).
+        // asks for would credit the manager with the difference.
         // A household that wants the water hotter by a time and has no manager
         // turns its thermostat up until then. Same service, no decisions.
         let goal = problem.dhw_target_at();
@@ -2696,7 +2695,7 @@ impl Unmanaged {
     /// is the reference every MPC comparison reports against, and a saving over
     /// *no storage* is not comparable with any published figure.
     ///
-    /// D195. It is the same discipline as D183's thermostat set point and D174's
+    /// It is the same discipline as the tank's configured set point and the
     /// community membership — the baseline gets the household's own equipment,
     /// used the way it is used without a manager.
     fn battery(&mut self, problem: &Problem<'_>, net_w: f64) -> f64 {
@@ -2893,7 +2892,7 @@ fn slot_targets(
             // So the ceiling is what the plan asked for. The floor stays at zero
             // because a § 14a reduction must still be able to take it away: the
             // arbiter may always do *less* than the plan, and in this direction
-            // that is the only safe way to be wrong (D202).
+            // that is the only safe way to be wrong.
             envelope: if f.cooling > Power::ZERO {
                 Envelope::new(Power::ZERO, f.cooling)
             } else {

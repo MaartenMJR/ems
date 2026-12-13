@@ -28,7 +28,7 @@ pub fn day(scenario: &Scenario, r: &DayResult) -> String {
     // and until this line existed the two printed identically.
     //
     // The bound is a good deal tighter than it used to look. With the flag
-    // fixed to change the forecast rather than the day (D197), the January
+    // fixed to change the forecast rather than the day, the January
     // premium is €0,13 of a €0,74 bill saving rather than the €2,60 a
     // different-day comparison reported — so the warning is about the *kind* of
     // number this is rather than about its size.
@@ -156,7 +156,7 @@ pub fn day(scenario: &Scenario, r: &DayResult) -> String {
         // is what the *planner* uses and it is accurate whatever the roof does —
         // that is its job. This is the one a household has money riding on, and
         // until it was rendered here it existed only as a `tracing::warn!`,
-        // which is not a way to tell anybody anything (D199).
+        // which is not a way to tell anybody anything.
         row(
             &mut out,
             "roof, is it still the roof it was",
@@ -380,8 +380,8 @@ pub fn day(scenario: &Scenario, r: &DayResult) -> String {
         format!("{} ticks ({:.2} kWh)", r.clipped_ticks, r.clipped_kwh),
     );
     // The § 51 EEG hours the day contained, and the carbon behind what the
-    // household drew. Both are numbers the objective's own terms owe a day
-    // (R20): § 51 is applied per slot inside the price stack and no day used to
+    // household drew. Both are numbers the objective's own terms owe a day:
+    //§ 51 is applied per slot inside the price stack and no day used to
     // say whether it had bound, and the carbon term could be priced with
     // nothing reporting its effect. The intensity is the *import-weighted* one
     // rather than the grid's average, because moving load from the evening ramp

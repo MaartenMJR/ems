@@ -19,6 +19,6 @@ cargo run --release -p hemsd -- simulate --day winter
 
 [API reference](https://docs.rs/ems-optimizer) · [Guide](https://hupe1980.github.io/ems/docs/optimizer/)
 
-## License
+## Licence
 
 MIT OR Apache-2.0
