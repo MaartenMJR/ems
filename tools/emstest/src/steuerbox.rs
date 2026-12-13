@@ -469,11 +469,20 @@ async fn run(
                     log.push("failsafe-accepted", value.to_string());
                 }
                 GuardEvent::FailsafeRefused { value, error, .. } => {
-                    log.push("failsafe-refused", format!("{value}: error {}", error.number()));
-                    settle(&mut failsafe, FailsafeAnswer::Refused(value, error.number()));
+                    log.push(
+                        "failsafe-refused",
+                        format!("{value}: error {}", error.number()),
+                    );
+                    settle(
+                        &mut failsafe,
+                        FailsafeAnswer::Refused(value, error.number()),
+                    );
                 }
                 GuardEvent::FailsafeUnavailable { .. } => {
-                    log.push("failsafe-unavailable", "the household describes no failsafe keys");
+                    log.push(
+                        "failsafe-unavailable",
+                        "the household describes no failsafe keys",
+                    );
                     settle(&mut failsafe, FailsafeAnswer::Unavailable);
                 }
                 GuardEvent::PeerHeartbeatLost { .. } => {

@@ -353,7 +353,14 @@ fn answer<T: Send>(
 
 /// A limit's answer for Python: kind, active, watts (or seconds held), the
 /// limit's duration, the SPINE error, and what holds it.
-type LimitAnswer = (&'static str, bool, f64, Option<f64>, u32, Option<&'static str>);
+type LimitAnswer = (
+    &'static str,
+    bool,
+    f64,
+    Option<f64>,
+    u32,
+    Option<&'static str>,
+);
 
 /// What holds a limit write, for Python.
 fn hold(by: Hold) -> &'static str {

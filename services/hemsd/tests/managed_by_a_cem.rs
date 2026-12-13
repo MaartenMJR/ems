@@ -1241,10 +1241,9 @@ async fn a_manager_reads_the_virtual_house_battery_over_wss() {
     use hemsd::{HouseholdConfig, Scenario, house};
     let scenario = Scenario::winter_with_grid_event(HouseholdConfig::default());
     let local = "127.0.0.1:0".parse().unwrap();
-    let ship = std::net::TcpListener::bind(local)
-        .unwrap()
-        .local_addr()
-        .unwrap();
+    // Held until hemsd binds it, so the house's own sockets cannot take the port.
+    let reserved = std::net::TcpListener::bind(local).unwrap();
+    let ship = reserved.local_addr().unwrap();
     let house = house::start(house::Options {
         scenario: scenario.clone(),
         listen: local,
@@ -1261,6 +1260,7 @@ async fn a_manager_reads_the_virtual_house_battery_over_wss() {
     settings.s2.enabled = true;
     settings.s2.report_every_secs = 1;
     let (signal, stop) = ems_service::Shutdown::channel();
+    drop(reserved);
     let running = hemsd::runtime::run(&settings, &ems_service::Health::new(), &signal)
         .await
         .unwrap();

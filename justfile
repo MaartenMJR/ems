@@ -91,10 +91,12 @@ retained-history-trial:
 # 🎨 Format the workspace
 fmt:
     cargo fmt --all
+    cargo fmt --all --manifest-path tools/emstest/Cargo.toml
 
 # 🎨 Fail if anything is unformatted
 fmt-check:
     cargo fmt --all --check
+    cargo fmt --all --check --manifest-path tools/emstest/Cargo.toml
 
 # 🔍 Clippy, warnings as errors
 lint:
