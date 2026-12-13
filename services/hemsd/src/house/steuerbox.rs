@@ -221,7 +221,7 @@ pub(super) async fn run(
         if let Some(device) = &attached
             && written != Some(limit.is_active)
         {
-            match guard.require(device, Some(limit), now) {
+            match guard.require(device, Some(limit)) {
                 Ok(()) => written = Some(limit.is_active),
                 Err(error) => tracing::warn!(%error, "the Steuerbox refused its own limit"),
             }

@@ -13,9 +13,12 @@ use eebus::cert::Identity;
 use eebus::model::{DeviceType, EntityType};
 use eebus::runtime::{Hub, HubEvent, Node, TrustStore};
 use eebus::ship::Ski;
-use eebus::spine::{Engine, LocalDevice, LocalEntity, SpineEvent};
+use eebus::spine::{Engine, LocalDevice, LocalEntity};
 use eebus::tls::ShipTls;
-use eebus::usecases::limitation::{self, EnergyGuardActor, GuardEvent, LimitWrite, Unanswered};
+use eebus::usecases::limitation::{
+    self, EnergyGuardActor, Failsafe, FailsafeValue, GuardEvent, Hold, LimitWrite, NextWrite,
+    Unanswered,
+};
 use eebus::usecases::lpc;
 use time::OffsetDateTime;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -60,14 +63,26 @@ pub enum Answer {
     Unresponsive,
     /// No Controllable System to write to.
     NotReady,
+    /// The guard holds the write past the caller's deadline: it goes out in
+    /// this many seconds, for this reason. The requirement stands.
+    Held(f64, Hold),
 }
 
-/// What the household answered to the two failsafe writes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What became of the failsafe values.
+#[derive(Debug, Clone, PartialEq)]
 pub enum FailsafeAnswer {
-    /// Both answered; the SPINE error numbers (0 is success), limit then duration.
-    Answered(u32, u32),
-    /// The peer has not exposed its failsafe keys yet, or is not bound.
+    /// Both values are in force on the household: acknowledged or reported.
+    InForce,
+    /// The household refused one value with this SPINE error number.
+    Refused(FailsafeValue, u32),
+    /// The household describes no failsafe keys.
+    Unavailable,
+    /// A failsafe write went unanswered through SPINE's whole escalation.
+    Unresponsive,
+    /// No limit has been acknowledged this session. The guard writes the
+    /// failsafe values only after one (implementation guide §2.11).
+    AwaitingLimit,
+    /// No Controllable System to write to.
     NotReady,
 }
 
@@ -77,10 +92,13 @@ pub enum Command {
     Dial(SocketAddr),
     /// Listen for the household here; answers the address bound.
     Listen(SocketAddr, oneshot::Sender<Result<SocketAddr, String>>),
-    /// Write a limit (active, or deactivated to clear one).
-    Limit(LimitWrite, oneshot::Sender<Answer>),
-    /// Write the failsafe limit (W) and duration minimum.
-    Failsafe(f64, core::time::Duration, oneshot::Sender<FailsafeAnswer>),
+    /// Write a limit (active, or deactivated to clear one); the deadline is
+    /// how long the caller waits for it.
+    Limit(LimitWrite, core::time::Duration, oneshot::Sender<Answer>),
+    /// Require the failsafe values.
+    Failsafe(Failsafe, oneshot::Sender<FailsafeAnswer>),
+    /// When the limit last required goes out: `None` when nothing holds it.
+    NextWrite(oneshot::Sender<Option<(f64, Hold)>>),
     /// Stop: heartbeats and writes end. `close` drops the connection as a
     /// failed box does; without it the socket stays open and nothing more is
     /// said on it, as on a line cut somewhere beyond.
@@ -168,11 +186,22 @@ impl Log {
     }
 }
 
-/// A failsafe exchange in flight: the two write counters and their answers.
+/// Failsafe values required and not yet in force.
 struct PendingFailsafe {
-    counters: [eebus::model::MsgCounter; 2],
-    errors: [Option<u32>; 2],
+    wanted: Failsafe,
     reply: oneshot::Sender<FailsafeAnswer>,
+}
+
+/// What holds the peer's next limit write, and for how many seconds more.
+fn held(
+    guard: &EnergyGuardActor,
+    peer: &eebus::model::AddressDevice,
+    now: core::time::Duration,
+) -> Option<(f64, Hold)> {
+    match guard.next_limit_write(peer, now) {
+        NextWrite::Held { until, by } => Some((until.saturating_sub(now).as_secs_f64(), by)),
+        _ => None,
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "one event loop, read top to bottom")]
@@ -200,6 +229,9 @@ async fn run(
     let mut device = None;
     let mut waiting: Vec<(LimitWrite, oneshot::Sender<Answer>)> = Vec::new();
     let mut failsafe: Option<PendingFailsafe> = None;
+    // A limit acknowledged this session: what the guard waits for before it
+    // writes the failsafe values (§2.11).
+    let mut acknowledged = false;
 
     loop {
         let now = hub.now();
@@ -229,7 +261,7 @@ async fn run(
                         }
                         let _ = reply.send(bound);
                     }
-                    Command::Limit(limit, reply) => {
+                    Command::Limit(limit, deadline, reply) => {
                         let Some(peer) = device.clone() else {
                             let _ = reply.send(Answer::NotReady);
                             continue;
@@ -242,28 +274,47 @@ async fn run(
                                 "deactivated".into()
                             },
                         );
-                        if guard.require(&peer, Some(limit), now).is_err() {
+                        if guard.require(&peer, Some(limit)).is_err() {
                             let _ = reply.send(Answer::Refused(u32::MAX));
+                            continue;
+                        }
+                        // The guard's own decision, so the refusal backoff and
+                        // the subscription grace count as well as §2.10.
+                        if let Some((seconds, by)) = held(&guard, &peer, now)
+                            && seconds > deadline.as_secs_f64()
+                        {
+                            log.push("limit-held", format!("{by:?}, {seconds:.0} s"));
+                            let _ = reply.send(Answer::Held(seconds, by));
                             continue;
                         }
                         waiting.push((limit, reply));
                     }
-                    Command::Failsafe(watts, duration, reply) => {
+                    Command::Failsafe(wanted, reply) => {
                         let Some(peer) = device.clone() else {
                             let _ = reply.send(FailsafeAnswer::NotReady);
                             continue;
                         };
-                        let limit = guard.write_failsafe_limit(hub.engine_mut(), &peer, watts, now);
-                        let span = guard.write_failsafe_duration(hub.engine_mut(), &peer, duration, now);
-                        match (limit, span) {
-                            (Some(a), Some(b)) => {
-                                log.push("failsafe-written", format!("{watts} W for {} s", duration.as_secs()));
-                                failsafe = Some(PendingFailsafe { counters: [a, b], errors: [None, None], reply });
-                            }
-                            _ => {
-                                let _ = reply.send(FailsafeAnswer::NotReady);
-                            }
+                        // Without an acknowledged limit the guard holds the
+                        // values back (§2.11); say so rather than wait.
+                        if !acknowledged {
+                            let _ = reply.send(FailsafeAnswer::AwaitingLimit);
+                            continue;
                         }
+                        if guard.require_failsafe(&peer, wanted).is_err() {
+                            let _ = reply.send(FailsafeAnswer::Unavailable);
+                            continue;
+                        }
+                        log.push("failsafe-required", wanted.to_string());
+                        // A value already in force is not written again, so
+                        // its answer is the state, not a write's result.
+                        if guard.applied_failsafe(&peer) == Some(wanted) {
+                            let _ = reply.send(FailsafeAnswer::InForce);
+                        } else {
+                            failsafe = Some(PendingFailsafe { wanted, reply });
+                        }
+                    }
+                    Command::NextWrite(reply) => {
+                        let _ = reply.send(device.as_ref().and_then(|peer| held(&guard, peer, now)));
                     }
                     Command::Silence { close } => {
                         log.push("silenced", if close { "connection closed" } else { "connection held, nothing said" });
@@ -336,12 +387,16 @@ async fn run(
             HubEvent::Disconnected { ski, reason } => {
                 log.push("disconnected", format!("{ski}: {reason:?}"));
                 device = None;
+                acknowledged = false;
                 status.send_modify(|s| {
                     s.connected = false;
                     s.ready = false;
                 });
                 for (_, reply) in waiting.drain(..) {
                     let _ = reply.send(Answer::NotReady);
+                }
+                if let Some(pending) = failsafe.take() {
+                    let _ = pending.reply.send(FailsafeAnswer::NotReady);
                 }
             }
             HubEvent::PeerDiscovered { device: found, .. } => {
@@ -357,18 +412,6 @@ async fn run(
                 }
             }
             HubEvent::Spine(event) => {
-                if let SpineEvent::ResultReceived { request, error } = &event
-                    && let Some(pending) = failsafe.as_mut()
-                    && let Some(i) = pending.counters.iter().position(|c| c == request)
-                {
-                    pending.errors[i] = Some(error.number());
-                    if let [Some(a), Some(b)] = pending.errors {
-                        log.push("failsafe-answered", format!("limit {a}, duration {b}"));
-                        if let Some(done) = failsafe.take() {
-                            let _ = done.reply.send(FailsafeAnswer::Answered(a, b));
-                        }
-                    }
-                }
                 reports.extend(guard.handle_event(hub.engine_mut(), &event, now));
             }
             HubEvent::Tick => reports = guard.handle_timeout(hub.engine_mut(), now),
@@ -382,6 +425,7 @@ async fn run(
                     status.send_modify(|s| s.ready = true);
                 }
                 GuardEvent::LimitAccepted { limit, .. } => {
+                    acknowledged = true;
                     log.push(
                         "limit-accepted",
                         if limit.is_active {
@@ -411,8 +455,26 @@ async fn run(
                     log.push("unresponsive", "a limit write went unanswered");
                     answer(&mut waiting, |_| true, &Answer::Unresponsive);
                 }
+                GuardEvent::PeerUnresponsive {
+                    outstanding: Unanswered::Failsafe,
+                    ..
+                } => {
+                    log.push("unresponsive", "a failsafe write went unanswered");
+                    settle(&mut failsafe, FailsafeAnswer::Unresponsive);
+                }
                 GuardEvent::PeerUnresponsive { outstanding, .. } => {
                     log.push("unresponsive", format!("{outstanding:?}"));
+                }
+                GuardEvent::FailsafeAccepted { value, .. } => {
+                    log.push("failsafe-accepted", value.to_string());
+                }
+                GuardEvent::FailsafeRefused { value, error, .. } => {
+                    log.push("failsafe-refused", format!("{value}: error {}", error.number()));
+                    settle(&mut failsafe, FailsafeAnswer::Refused(value, error.number()));
+                }
+                GuardEvent::FailsafeUnavailable { .. } => {
+                    log.push("failsafe-unavailable", "the household describes no failsafe keys");
+                    settle(&mut failsafe, FailsafeAnswer::Unavailable);
                 }
                 GuardEvent::PeerHeartbeatLost { .. } => {
                     log.push("heartbeat-lost", "the household's heartbeat stopped");
@@ -423,6 +485,18 @@ async fn run(
                 _ => {}
             }
         }
+        if let (Some(pending), Some(peer)) = (&failsafe, &device)
+            && guard.applied_failsafe(peer) == Some(pending.wanted)
+        {
+            settle(&mut failsafe, FailsafeAnswer::InForce);
+        }
+    }
+}
+
+/// Answer the failsafe values waiting, if any.
+fn settle(pending: &mut Option<PendingFailsafe>, answer: FailsafeAnswer) {
+    if let Some(pending) = pending.take() {
+        let _ = pending.reply.send(answer);
     }
 }
 

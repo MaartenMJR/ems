@@ -7,6 +7,9 @@
 //! results and into `AssertionError` (the system under test) or `ValueError`
 //! (the test).
 
+// A Python extension exports its init symbol, which PyO3's macros emit with
+// their own scoped `allow`; this crate writes no `unsafe` of its own.
+#![deny(unsafe_code, clippy::undocumented_unsafe_blocks)]
 #![warn(clippy::pedantic)]
 #![allow(
     clippy::module_name_repetitions,
@@ -28,7 +31,7 @@ use std::str::FromStr as _;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use eebus::ship::Ski;
-use eebus::usecases::limitation::LimitWrite;
+use eebus::usecases::limitation::{Failsafe, FailsafeValue, Hold, LimitWrite};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use time::{Duration, OffsetDateTime};
@@ -348,6 +351,20 @@ fn answer<T: Send>(
     }))
 }
 
+/// A limit's answer for Python: kind, active, watts (or seconds held), the
+/// limit's duration, the SPINE error, and what holds it.
+type LimitAnswer = (&'static str, bool, f64, Option<f64>, u32, Option<&'static str>);
+
+/// What holds a limit write, for Python.
+fn hold(by: Hold) -> &'static str {
+    match by {
+        Hold::SubscriptionGrace => "subscription-grace",
+        Hold::RefusalBackoff => "refusal-backoff",
+        Hold::RateLimit => "rate-limit",
+        _ => "held",
+    }
+}
+
 fn bounded(seconds: f64) -> PyResult<std::time::Duration> {
     if seconds.is_finite() && seconds > 0.0 && seconds <= 86_400.0 {
         Ok(std::time::Duration::from_secs_f64(seconds))
@@ -447,8 +464,9 @@ impl NativeSteuerbox {
     }
 
     /// Write a limit; `watts = None` clears it. Returns `("accepted", active,
-    /// watts, seconds)`, `("refused", error)`, `("unresponsive",)`,
-    /// `("not-ready",)` or `("timeout",)`.
+    /// watts, seconds)`, `("refused", error)`, `("held", seconds, reason)`,
+    /// `("unresponsive",)`, `("not-ready",)` or `("timeout",)`, padded to one
+    /// shape.
     #[pyo3(signature = (watts, duration, timeout))]
     fn limit(
         &self,
@@ -456,7 +474,7 @@ impl NativeSteuerbox {
         watts: Option<f64>,
         duration: Option<f64>,
         timeout: f64,
-    ) -> PyResult<(&'static str, bool, f64, Option<f64>, u32)> {
+    ) -> PyResult<LimitAnswer> {
         let write = match (watts, duration) {
             (None, _) => LimitWrite::deactivated(),
             (Some(w), _) if !(w.is_finite() && w >= 0.0) => {
@@ -469,7 +487,7 @@ impl NativeSteuerbox {
             (Some(w), Some(d)) => LimitWrite::active_for(w, bounded(d)?),
         };
         let (reply, answer) = oneshot::channel();
-        self.send(steuerbox::Command::Limit(write, reply))?;
+        self.send(steuerbox::Command::Limit(write, bounded(timeout)?, reply))?;
         Ok(match self::answer(py, &self.runtime, answer, timeout)? {
             Some(steuerbox::Answer::Accepted(w)) => (
                 "accepted",
@@ -477,47 +495,69 @@ impl NativeSteuerbox {
                 w.watts(),
                 w.duration.map(|d| d.as_secs_f64()),
                 0,
+                None,
             ),
-            Some(steuerbox::Answer::Refused(e)) => ("refused", false, 0.0, None, e),
-            Some(steuerbox::Answer::Unresponsive) => ("unresponsive", false, 0.0, None, 0),
-            Some(steuerbox::Answer::NotReady) => ("not-ready", false, 0.0, None, 0),
-            None => ("timeout", false, 0.0, None, 0),
+            Some(steuerbox::Answer::Refused(e)) => ("refused", false, 0.0, None, e, None),
+            Some(steuerbox::Answer::Held(seconds, by)) => {
+                ("held", false, seconds, None, 0, Some(hold(by)))
+            }
+            Some(steuerbox::Answer::Unresponsive) => ("unresponsive", false, 0.0, None, 0, None),
+            Some(steuerbox::Answer::NotReady) => ("not-ready", false, 0.0, None, 0, None),
+            None => ("timeout", false, 0.0, None, 0, None),
         })
     }
 
-    /// Write failsafe limit and duration. `("answered", e1, e2)`,
-    /// `("not-ready", 0, 0)` or `("timeout", 0, 0)`.
+    /// Require the failsafe limit and duration minimum, and wait until both
+    /// are in force. Returns `(kind, value, error)`: `"in-force"`,
+    /// `"refused"` with the value refused and its SPINE error,
+    /// `"unavailable"`, `"unresponsive"`, `"awaiting-limit"`, `"not-ready"`
+    /// or `"timeout"`.
     fn failsafe(
         &self,
         py: Python<'_>,
         watts: f64,
         duration: f64,
         timeout: f64,
-    ) -> PyResult<(&'static str, u32, u32)> {
-        if !(watts.is_finite() && watts >= 0.0) {
+    ) -> PyResult<(&'static str, Option<&'static str>, u32)> {
+        if !(watts.is_finite() && duration.is_finite() && duration >= 0.0) {
             return Err(PyValueError::new_err(
-                "the failsafe limit is a finite number ≥ 0",
+                "the failsafe limit and duration are finite numbers",
             ));
         }
-        // LPC's failsafe duration minimum is two to twenty-four hours; `eebus`
-        // refuses anything else before it is sent, so it is refused here with
-        // the reason.
-        if !(7_200.0..=86_400.0).contains(&duration) {
-            return Err(PyValueError::new_err(format!(
-                "the failsafe duration must be between 2 and 24 hours (7200–86400 s), not {duration} s"
-            )));
-        }
+        // `eebus` states the rule (a limit ≥ 0, two to twenty-four hours) and
+        // its reason; it is refused here, before anything is sent.
+        let wanted = Failsafe::new(watts, std::time::Duration::from_secs_f64(duration));
+        wanted
+            .check()
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
         let (reply, answer) = oneshot::channel();
-        self.send(steuerbox::Command::Failsafe(
-            watts,
-            std::time::Duration::from_secs_f64(duration),
-            reply,
-        ))?;
+        self.send(steuerbox::Command::Failsafe(wanted, reply))?;
         Ok(match self::answer(py, &self.runtime, answer, timeout)? {
-            Some(steuerbox::FailsafeAnswer::Answered(a, b)) => ("answered", a, b),
-            Some(steuerbox::FailsafeAnswer::NotReady) => ("not-ready", 0, 0),
-            None => ("timeout", 0, 0),
+            Some(steuerbox::FailsafeAnswer::InForce) => ("in-force", None, 0),
+            Some(steuerbox::FailsafeAnswer::Refused(value, error)) => {
+                let which = match value {
+                    FailsafeValue::Limit(_) => "limit",
+                    FailsafeValue::DurationMinimum(_) => "duration",
+                    _ => "value",
+                };
+                ("refused", Some(which), error)
+            }
+            Some(steuerbox::FailsafeAnswer::Unavailable) => ("unavailable", None, 0),
+            Some(steuerbox::FailsafeAnswer::Unresponsive) => ("unresponsive", None, 0),
+            Some(steuerbox::FailsafeAnswer::AwaitingLimit) => ("awaiting-limit", None, 0),
+            Some(steuerbox::FailsafeAnswer::NotReady) => ("not-ready", None, 0),
+            None => ("timeout", None, 0),
         })
+    }
+
+    /// When the limit last required goes out, as `eebus`'s guard decides it:
+    /// `(seconds, reason)`, or `None` when nothing holds it.
+    fn next_write(&self, py: Python<'_>) -> PyResult<Option<(f64, &'static str)>> {
+        let (reply, answer) = oneshot::channel();
+        self.send(steuerbox::Command::NextWrite(reply))?;
+        Ok(self::answer(py, &self.runtime, answer, 5.0)?
+            .flatten()
+            .map(|(seconds, by)| (seconds, hold(by))))
     }
 
     #[pyo3(signature = (close = true))]
@@ -628,13 +668,6 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("UNIT_METER", household::UNIT_METER)?;
     m.add("UNIT_BATTERY", household::UNIT_BATTERY)?;
     m.add("MAX_CONNECTIONS", server::MAX_CONNECTIONS)?;
-    // LPC lets an Energy Guard write at most once per interval (implementation
-    // guide §2.10, as `eebus` enforces it); the Python layer says so before a
-    // test waits on a write the box may not send yet.
-    m.add(
-        "MIN_WRITE_INTERVAL_S",
-        eebus::usecases::limitation::MIN_WRITE_INTERVAL.as_secs_f64(),
-    )?;
     m.add_class::<NativeHouse>()?;
     m.add_class::<NativeSteuerbox>()?;
     m.add_class::<ControllableSystem>()?;

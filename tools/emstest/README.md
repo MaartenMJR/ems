@@ -58,8 +58,10 @@ Configure your HEMS once:
   not change between runs.
 
 LPC lets an Energy Guard write at most once every five minutes (implementation
-guide §2.10). A second `limit()` sooner than that raises a `ValueError` that
-says when the box may write again; `steuerbox.next_write_in()` gives the same.
+guide §2.10), a minute later after each refusal (§2.5). A `limit()` that `eebus`
+holds past its timeout raises a `ValueError` that says when it goes out and
+why; the box keeps it and writes it then. `steuerbox.next_write_in()` gives the
+seconds until the limit last required goes out.
 
 When something fails, the message shows the evidence:
 
@@ -86,7 +88,7 @@ box = et.Steuerbox(trust="<HEMS SKI>", identity="steuerbox.pem")
 box.connect("192.0.2.10:4712")  # or: box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)  # → Acknowledgement(active=True, kw=4.2, …)
 box.clear()  # deactivates the limit
-box.failsafe(4.2, duration=7200)  # failsafe limit and duration minimum (2–24 h)
+box.failsafe(4.2, duration=7200)  # failsafe values (2–24 h), after a limit is acknowledged
 box.silence()  # stops heartbeats and drops the connection
 box.silence(close=False)  # …or holds the connection open and stays quiet
 box.events  # what the box saw

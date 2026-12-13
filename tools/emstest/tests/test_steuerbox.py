@@ -86,6 +86,9 @@ def test_the_hems_can_dial_the_box():
 def test_failsafe_values_are_answered(hems):
     with et.Steuerbox(trust=hems.ski) as box:
         box.connect(hems.address)
+        with pytest.raises(ValueError, match="acknowledged a limit"):
+            box.failsafe(4.2, duration=7200)
+        box.clear()
         box.failsafe(4.2, duration=7200)
         with pytest.raises(ValueError, match="2 and 24 hours"):
             box.failsafe(4.2, duration=60)
@@ -105,9 +108,10 @@ def test_a_second_write_inside_lpcs_interval_is_explained(hems):
     with et.Steuerbox(trust=hems.ski) as box:
         box.connect(hems.address)
         box.limit(4.2)
-        assert box.next_write_in() > 250
+        assert box.next_write_in() == 0
         with pytest.raises(ValueError, match="once every 5 minutes"):
             box.clear()
+        assert box.next_write_in() > 250
 
 
 def test_SR_003_a_kept_identity_keeps_its_ski_and_its_secret(tmp_path):

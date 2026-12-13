@@ -37,6 +37,16 @@ _ERRORS = {
     9: "binding required",
 }
 
+# What holds a limit write back, as eebus's guard names it.
+_HOLDS = {
+    "rate-limit": "LPC lets a box write a limit at most once every 5 minutes "
+    "(implementation guide §2.10)",
+    "refusal-backoff": "the HEMS refused the last write, and each refusal adds a minute "
+    "(implementation guide §2.5)",
+    "subscription-grace": "the HEMS has not subscribed to the heartbeat yet "
+    "(implementation guide §2.11)",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Acknowledgement:
@@ -84,7 +94,6 @@ class Steuerbox:
             accept_first=accept_first,
         )
         self._open = True
-        self._last_write: float | None = None
 
     @property
     def ski(self) -> str:
@@ -173,35 +182,30 @@ class Steuerbox:
         return self._write(None, None, timeout, "the deactivation")
 
     def next_write_in(self) -> float:
-        """Seconds until the box may write another limit (0 when it may now).
+        """Seconds until the limit last required goes out (0 when nothing holds it).
 
-        LPC lets an Energy Guard write a limit at most once every five minutes
-        (implementation guide §2.10); the box keeps to that, as a real one does.
+        ``eebus``'s guard decides it: at most one write every five minutes
+        (implementation guide §2.10), a minute more for each refusal (§2.5), and
+        up to ten seconds' grace for the HEMS to subscribe to the heartbeat (§2.11).
         """
-        if self._last_write is None:
-            return 0.0
-        return max(0.0, _native.MIN_WRITE_INTERVAL_S - (time.monotonic() - self._last_write))
+        held = self._native.next_write()
+        return 0.0 if held is None else held[0]
 
     def _write(
         self, watts: float | None, duration: float | None, timeout: Seconds, what: str
     ) -> Acknowledgement:
         seconds = _timeout(timeout)
-        held = self.next_write_in()
-        if held > seconds:
-            raise ValueError(
-                f"LPC lets a box write a limit at most once every "
-                f"{_native.MIN_WRITE_INTERVAL_S / 60:g} minutes (implementation guide §2.10), "
-                f"and the last went out {_native.MIN_WRITE_INTERVAL_S - held:.0f} s ago: "
-                f"{what} can go out in {held:.0f} s. Give timeout={held + 10:.0f} to wait for it, "
-                f"or start a new Steuerbox."
-            )
         sent = time.monotonic()
-        kind, active, written, span, error = self._native.limit(watts, duration, seconds)
+        kind, active, written, span, error, held_by = self._native.limit(watts, duration, seconds)
         after = time.monotonic() - sent
-        if kind in ("accepted", "refused", "unresponsive"):
-            self._last_write = time.monotonic()
         if kind == "accepted":
             return Acknowledgement(active, written / 1000, span, round(after, 3))
+        if kind == "held":
+            raise ValueError(
+                f"{what} goes out in {written:.0f} s: {_HOLDS.get(held_by, held_by)}. "
+                f"The box holds it and writes it then; give timeout={written + 10:.0f} "
+                f"to wait for it, or start a new Steuerbox."
+            )
         if kind == "refused":
             meaning = _ERRORS.get(error, "an error this kit does not know")
             raise LimitRefused(
@@ -223,47 +227,52 @@ class Steuerbox:
         )
 
     def failsafe(self, kw: float | Decimal, *, duration: Seconds, timeout: Seconds = 10.0) -> None:
-        """Write the failsafe limit and the failsafe duration minimum (2–24 h).
+        """Require the failsafe limit and the failsafe duration minimum (2–24 h),
+        and wait until both are in force on the HEMS.
 
-        Raises :class:`LimitRefused` when the HEMS refuses either value.
+        The box writes them after a limit has been acknowledged (implementation
+        guide §2.11), so call :meth:`limit` or :meth:`clear` first. A value the
+        HEMS already holds is not written again, and a changed one at most once
+        every five minutes (§2.10). Raises :class:`LimitRefused`
+        when the HEMS refuses either value.
         """
         value = _kw(kw, "kw")
         span = _seconds(duration, "duration")
-        limit = _timeout(timeout)
-        deadline = time.monotonic() + limit
-        while True:
-            left = max(deadline - time.monotonic(), 0.001)
-            kind, a, b = self._native.failsafe(value * 1000, span, left)
-            # A bound HEMS describes its failsafe keys a moment after the
-            # binding; wait for them within the timeout rather than fail.
-            if kind != "not-ready" or not self.ready or time.monotonic() >= deadline:
-                break
-            time.sleep(0.05)
-        if kind == "not-ready":
-            why = (
-                "has not described its failsafe keys"
-                if self.ready
-                else "is not bound — call connect() or listen() first"
-            )
-            raise NotConnected(
-                f"the failsafe values could not be written: the HEMS {why}",
-                self._evidence(),
-            )
-        if kind == "timeout":
-            raise NoAnswer(
-                f"the HEMS did not answer the failsafe writes within "
-                f"{_seconds(timeout, 'timeout'):g} s",
-                self._evidence(),
-            )
-        if a or b:
-            error = a or b
-            which = "limit" if a else "duration"
+        kind, which, error = self._native.failsafe(value * 1000, span, _timeout(timeout))
+        if kind == "in-force":
+            return
+        if kind == "refused":
             raise LimitRefused(
                 f"the HEMS refused the failsafe {which}: SPINE error {error} "
-                f"({_ERRORS.get(error, 'unknown')})",
+                f"({_ERRORS.get(error, 'an error this kit does not know')})",
                 self._evidence(),
                 error=error,
             )
+        if kind == "awaiting-limit":
+            raise ValueError(
+                "the box writes the failsafe values only after the HEMS has acknowledged a "
+                "limit (implementation guide §2.11): call limit() or clear() first"
+            )
+        if kind == "unavailable":
+            raise NotConnected(
+                "the failsafe values could not be written: the HEMS describes no failsafe keys",
+                self._evidence(),
+            )
+        if kind == "not-ready":
+            raise NotConnected(
+                f"the failsafe values could not be written: {self._why_not_ready()}",
+                self._evidence(),
+            )
+        if kind == "unresponsive":
+            raise NoAnswer(
+                "the HEMS never answered a failsafe write (SPINE escalation exhausted)",
+                self._evidence(),
+            )
+        raise NoAnswer(
+            f"the failsafe values were not in force on the HEMS within "
+            f"{_seconds(timeout, 'timeout'):g} s",
+            self._evidence(),
+        )
 
     # ── failing ─────────────────────────────────────────────────────────────
 

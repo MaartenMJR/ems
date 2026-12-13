@@ -1,6 +1,6 @@
 +++
 title = "Testing with emstest"
-description = "emstest, a Python test kit on ems's crates: a SunSpec household and a § 14a Steuerbox over EEBUS LPC, for any home energy manager."
+description = "Test any home energy manager from Python: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox over EEBUS LPC, with pytest fixtures."
 weight = 13
 
 [extra]
@@ -88,9 +88,14 @@ HemsError: grid import ≤ 4.20 kW was reached at 10:09:08 but broken during the
 ```
 
 LPC lets an Energy Guard write at most once every five minutes (implementation
-guide §2.10, enforced by `eebus`). A second `limit()` sooner than that raises a
-`ValueError` that says when the box may write again. `steuerbox.next_write_in()`
-gives the same figure.
+guide §2.10), a minute later after each refusal (§2.5); `eebus` decides both. A
+`limit()` held past its timeout raises a `ValueError` that says when it goes out
+and why; the box keeps it and writes it then. `steuerbox.next_write_in()` gives
+the seconds until the limit last required goes out.
+
+The box writes the failsafe values only after the HEMS has acknowledged a limit
+(implementation guide §2.11), so `failsafe()` before `limit()` or `clear()`
+raises a `ValueError`. It returns once both values are in force on the HEMS.
 
 ## The box
 
@@ -99,7 +104,7 @@ box = et.Steuerbox(trust="<HEMS SKI>")
 box.connect("192.0.2.10:4712")       # or box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)        # Acknowledgement(active=True, kw=4.2, …)
 box.clear()                          # deactivates the limit
-box.failsafe(4.2, duration=7200)     # failsafe limit and duration minimum (2–24 h)
+box.failsafe(4.2, duration=7200)     # failsafe values (2–24 h), after a limit
 box.silence()                        # heartbeats stop, the connection drops
 box.silence(close=False)             # the connection stays open, and silent
 box.events                           # what the box saw, with times

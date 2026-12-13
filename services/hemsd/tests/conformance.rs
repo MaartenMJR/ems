@@ -254,7 +254,7 @@ impl Wire {
             .device
             .clone();
         self.guard
-            .require(&device, Some(limit), elapsed(seconds))
+            .require(&device, Some(limit))
             .expect("a finite, non-negative limit");
         for turn in 0..3 {
             self.advance_to(seconds + turn);

@@ -15,7 +15,9 @@ use eebus::model::{DeviceType, EntityType};
 use eebus::runtime::{Hub, HubEvent, Node, TrustStore, TrustedPeer};
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
 use eebus::tls::ShipTls;
-use eebus::usecases::limitation::{self, EnergyGuardActor, GuardEvent, LimitWrite};
+use eebus::usecases::limitation::{
+    self, EnergyGuardActor, Failsafe, FailsafeValue, GuardEvent, LimitWrite,
+};
 use eebus::usecases::lpc;
 use ems_core::prelude::{AssetId, Power};
 use ems_service::Shutdown;
@@ -174,7 +176,7 @@ async fn a_steuerbox_over_tls_reduces_a_running_household() {
                 guard.attach(hub.engine_mut(), peer, now);
                 if let Some(limit) = required.take() {
                     guard
-                        .require(&device, Some(limit), now)
+                        .require(&device, Some(limit))
                         .expect("a finite, non-negative limit");
                 }
             }
@@ -543,8 +545,10 @@ async fn a_failsafe_the_operator_writes_survives_the_next_power_cut() {
     .await
     .expect("the handshake has to finish");
 
-    let mut peer = None;
-    let mut written = false;
+    // The guard writes the failsafe values at the peer's own `keyId`s, and only
+    // after an acknowledged limit write (IG §2.11), so this one requires a
+    // deactivated limit as well.
+    let mut accepted = (false, false);
     for _ in 0..256 {
         let now = hub.now();
         let event = match tokio::time::timeout(std::time::Duration::from_secs(10), hub.next()).await
@@ -552,43 +556,55 @@ async fn a_failsafe_the_operator_writes_survives_the_next_power_cut() {
             Ok(Ok(event)) => event,
             _ => break,
         };
+        let mut reports = Vec::new();
         match event {
             HubEvent::PeerDiscovered { device, .. } => {
                 let remote = hub.engine().peer(&device).expect("the peer just heard");
                 let found = limitation::locate(remote, lpc::DIRECTION)
                     .expect("the household plays the Controllable System");
                 guard.attach(hub.engine_mut(), found, now);
-                peer = Some(device);
+                guard
+                    .require(&device, Some(LimitWrite::deactivated()))
+                    .expect("a deactivation is a valid limit");
+                guard
+                    .require_failsafe(&device, Failsafe::new(WRITTEN_W, WRITTEN_FOR))
+                    .expect("7 kW for four hours is a valid failsafe");
             }
             HubEvent::Spine(event) => {
-                let _ = guard.handle_event(hub.engine_mut(), &event, now);
+                reports.extend(guard.handle_event(hub.engine_mut(), &event, now));
             }
-            HubEvent::Tick => {
-                let _ = guard.handle_timeout(hub.engine_mut(), now);
-            }
+            HubEvent::Tick => reports = guard.handle_timeout(hub.engine_mut(), now),
             HubEvent::Disconnected { .. } => break,
             _ => {}
         }
-        // Only once the description read has told the guard this peer's own
-        // `keyId`s: a write addressed by our numbering would land on whichever
-        // configuration key that device happens to keep at that index.
-        if let Some(device) = peer.as_ref()
-            && !written
-            && guard
-                .write_failsafe_limit(hub.engine_mut(), device, WRITTEN_W, now)
-                .is_some()
-        {
-            guard.write_failsafe_duration(hub.engine_mut(), device, WRITTEN_FOR, now);
-            written = true;
+        for report in reports {
+            match report {
+                GuardEvent::FailsafeAccepted {
+                    value: FailsafeValue::Limit(_),
+                    ..
+                } => accepted.0 = true,
+                GuardEvent::FailsafeAccepted {
+                    value: FailsafeValue::DurationMinimum(_),
+                    ..
+                } => accepted.1 = true,
+                GuardEvent::FailsafeRefused { value, error, .. } => {
+                    panic!("the household refused {value}: {error:?}")
+                }
+                GuardEvent::FailsafeUnavailable { .. } => {
+                    panic!("the household describes no failsafe keys")
+                }
+                _ => {}
+            }
         }
         hub.wake_at(guard.poll_timeout());
-        if written && reported(&registry).await.is_some() {
+        if accepted == (true, true) && reported(&registry).await.is_some() {
             break;
         }
     }
-    assert!(
-        written,
-        "the guard has to learn the peer's own key ids first"
+    assert_eq!(
+        accepted,
+        (true, true),
+        "the household has to accept both failsafe values"
     );
 
     // ── …and it reaches something that can write it down ────────────────────

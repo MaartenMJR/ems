@@ -7,6 +7,19 @@ break anything, and says so here.
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-13
+
+### Breaking changes
+
+- `emstest`: `Steuerbox.failsafe()` returns once both values are in force on the HEMS, and raises `ValueError` before the HEMS has acknowledged a limit (LPC implementation guide §2.11). A value the HEMS already holds is not written again.
+- `emstest`: a limit held past its timeout raises `ValueError` saying when it goes out and why (rate limit, refusal backoff or subscription grace). The box keeps it and writes it then. `next_write_in()` gives the seconds until the limit last required goes out; `MIN_WRITE_INTERVAL_S` is gone.
+
+### Changed
+
+- `eebus` 0.17: its Energy Guard owns the failsafe values and says when a held limit goes out, and emstest uses both instead of copying the guard's timing. An mDNS instance name with a dot is no longer cut at the dot.
+- `flexibility` 0.7, on the same `eebus`.
+- `emstest` denies `unsafe` code.
+
 ## [0.17.0] — 2026-12-12
 
 ### Breaking changes
