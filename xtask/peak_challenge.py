@@ -33,8 +33,8 @@ def verify(browser, base):
     with page.expect_response(lambda response: ".wasm" in response.url) as module:
         page.goto(base + "/")
     assert module.value.ok and module.value.headers["content-type"].startswith("application/wasm")
-    page.locator(".hero-actions").get_by_role("link", name="Try the peak challenge").click()
-    expect(page).to_have_url(base + "/#peak-challenge")
+    page.locator(".hero-actions").get_by_role("link", name="Try the simulators").click()
+    expect(page).to_have_url(base + "/#simulators")
     early = page.get_by_role("button", name="Start now", exact=True)
     delayed = page.get_by_role("button", name="Wait two minutes", exact=True)
     reveal = page.get_by_role("button", name="Reveal the meter close", exact=True)
@@ -106,8 +106,8 @@ def verify(browser, base):
 def verify_solar(browser, base):
     page = browser.new_page(viewport={"width": 320, "height": 760}, color_scheme="light")
     page.goto(base + "/")
-    page.locator(".hero-actions").get_by_role("link", name="Try solar EV charging").click()
-    expect(page).to_have_url(base + "/#solar-charging")
+    page.locator(".hero-actions").get_by_role("link", name="Try the simulators").click()
+    expect(page).to_have_url(base + "/#simulators")
     slider = page.get_by_role("slider", name="Surplus solar power")
     readings = page.locator(".solar-reading")
     expect(readings).to_have_text(["2.00 kW", "Paused"])
