@@ -7,7 +7,7 @@ RUN apt-get update -qq && apt-get install -qq -y --no-install-recommends git >/d
 RUN git clone -q https://github.com/openmuc/jeebus.usecase.powerlimitation.controllablesystem.git /src \
  && git -C /src -c advice.detachedHead=false checkout -q c9f635a5e1460bec737d6a24f7481192deb02081
 WORKDIR /src
-RUN ./gradlew --no-daemon --quiet :demo:installDist
+RUN ./gradlew --no-daemon --console=plain --warning-mode=none :demo:installDist
 
 FROM eclipse-temurin:17-jre@sha256:7b3f930567d8ba7b2abb76dda6a57a4ee8d626e561358e59913dd10a86284acf
 COPY --from=build /src/projects/demo/build/install/demo/lib /opt/demo/lib

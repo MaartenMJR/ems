@@ -492,7 +492,12 @@ def _build_jeebus() -> None:
         try:
             DockerImage(path=context, tag=JEEBUS_IMAGE, clean_up=False).build()
         except docker.errors.BuildError as e:
-            raise PeerFailed(f"jEEBus did not build from its pinned commit: {e}") from e
+            tail = "".join(
+                line.get("stream", "") for line in list(e.build_log)[-40:] if isinstance(line, dict)
+            )
+            raise PeerFailed(
+                f"jEEBus did not build from its pinned commit: {e.msg}\n{_ANSI.sub('', tail)}"
+            ) from e
 
 
 class Jeebus:
