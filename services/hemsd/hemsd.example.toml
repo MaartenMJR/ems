@@ -47,6 +47,9 @@ risk = "median"
 co2_eur_per_kg = 0.0
 # Extra cost assigned to each imported kWh.
 autarky_eur_per_kwh = 0.0
+# Spreads neighbours on one tariff across a cheap window, keyed by the box's
+# SHIP identity. Costs at most this per imported kWh; 0 disables, max 0.10.
+stagger_eur_per_kwh = 0.01
 
 # ── The house ────────────────────────────────────────────────────────────────
 #

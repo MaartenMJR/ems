@@ -1,6 +1,6 @@
 +++
 title = "Household energy planner"
-description = "How the ems planner schedules EV charging, home batteries, heat pumps and appliances over 48 hours of quarter-hour prices, within § 14a and household limits."
+description = "How the ems planner schedules EV charging, home batteries, heat pumps and appliances over 48 hours of quarter-hour prices, within § 14a and household limits, and spreads neighbours on one tariff."
 weight = 8
 
 [extra]
@@ -26,6 +26,14 @@ A cheap quarter hour does not by itself make charging a battery worthwhile: the 
 ### The § 14a constraint is on the netzwirksamer Leistungsbezug, per slot
 
 When the network operator reduces the site under § 14a EnWG, the limit applies to the controllable devices' grid draw, not their total consumption, so solar used on site raises what they may run at. The site's declared equipment and commissioning dates determine which devices share the reduction. The planner applies the ceiling in each affected slot, counting eligible on-site production; the guard recalculates the permitted power from live measurements on every tick. [Grid rules](@/docs/grid-rules.md#the-netzwirksamer-leistungsbezug-why-a-roof-lifts-the-ceiling).
+
+### Neighbours on one tariff do not start at once
+
+Households on the same dynamic tariff all see the same cheapest quarter hour, and starting together overloads the transformer ([arXiv:2610.05916](https://arxiv.org/abs/2610.05916)). Each box therefore adds a fixed rank to the import price: a number between 0 and 1 per quarter hour, derived from its SHIP identity, weighted by `stagger_eur_per_kwh` (default 1 ct/kWh, at most 10 ct). Near-equal prices are then ordered differently in every home, and the same home keeps the same order on every re-plan.
+
+- A home pays at most the weight per imported kWh; the cost report leaves it out.
+- The § 14a ceiling stays a constraint, so no rank buys past it.
+- In the test suite, forty homes on one four-hour cheap window spread across all of it, and the street's peak falls below half of lockstep.
 
 ### The building is discretised exactly, not by explicit Euler
 

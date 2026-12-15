@@ -11,7 +11,7 @@ group = "Integration and operations"
 
 ```toml
 [dependencies]
-ems-service = "0.19"
+ems-service = "0.20"
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 serde = { version = "1", features = ["derive"] }

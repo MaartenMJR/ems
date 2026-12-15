@@ -55,6 +55,49 @@ def test_export_is_bounded_the_same_way():
         house.assert_export_at_most(3, within=3, hold=3)
 
 
+def test_a_feed_in_cap_judges_every_step_and_names_the_worst_run():
+    house = et.House(clock="manual", sun_kw=3, load_kw=0.5, battery_kwh=0, feed_in_cap_kw=4)
+    try:
+        house.wait(30)
+        house.assert_feed_in_cap_held()
+        house.sun_kw = 7  # a cloud edge the HEMS never answers
+        house.wait(20)
+        house.sun_kw = 3
+        house.wait(20)
+        [run] = house.breaches
+        assert run.worst_kw == pytest.approx(6.5, abs=0.05)
+        assert 10 < run.seconds <= 20
+        with pytest.raises(et.HemsError, match=r"past the 4\.00 kW feed-in cap .* 1 run\(s\)"):
+            house.assert_feed_in_cap_held()
+    finally:
+        house.close()
+
+
+def test_a_with_block_fails_on_exit_when_the_cap_was_broken():
+    with pytest.raises(et.HemsError, match="feed-in cap"):
+        with et.House(clock="manual", sun_kw=8, load_kw=0.5, battery_kwh=0) as house:
+            house.wait(10)  # before the cap is set, nothing is judged
+            house.feed_in_cap_kw = 3
+            house.wait(1)
+
+
+def test_a_failing_test_keeps_its_own_error_over_a_breach():
+    with pytest.raises(KeyError):
+        with et.House(clock="manual", sun_kw=8, battery_kwh=0, feed_in_cap_kw=1) as house:
+            house.wait(10)
+            raise KeyError("the test's own")
+
+
+def test_the_cap_is_a_power_not_anything():
+    with et.House(clock="manual") as house:
+        with pytest.raises(ValueError, match="feed-in cap"):
+            house.feed_in_cap_kw = -1
+        house.feed_in_cap_kw = 5.88
+        assert house.feed_in_cap_kw == pytest.approx(5.88)
+        house.feed_in_cap_kw = None
+        assert house.feed_in_cap_kw is None
+
+
 @pytest.mark.parametrize(
     ("call", "match"),
     [

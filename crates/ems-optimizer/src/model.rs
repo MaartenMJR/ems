@@ -712,6 +712,21 @@ pub struct Objective {
     /// them.
     #[cfg_attr(feature = "serde", serde(default))]
     pub autarky_eur_per_kwh: f64,
+    /// Weight of the per-home rank added to the import price, €/kWh; zero is off.
+    ///
+    /// Homes on one dynamic tariff otherwise all start in the same cheapest
+    /// quarter hour and overload their feeder together (arXiv:2610.05916).
+    /// The rank ([`Objective::stagger_rank`]) orders near-equal quarter hours
+    /// differently in each home. A plan pays at most this much per imported
+    /// kWh, and the report leaves it out. The § 14a ceiling and the § 9 cap
+    /// stay constraints, so no rank buys past them.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub stagger_eur_per_kwh: f64,
+    /// The household's own key for [`Objective::stagger_eur_per_kwh`].
+    ///
+    /// Stable across re-plans, different between households.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub stagger_seed: u64,
 }
 
 impl Objective {
@@ -733,6 +748,37 @@ impl Objective {
     pub fn with_autarky_premium(mut self, eur_per_kwh: f64) -> Self {
         self.autarky_eur_per_kwh = eur_per_kwh;
         self
+    }
+
+    /// Spread this household's starts across quarter hours within
+    /// `eur_per_kwh` of each other, ranked by `seed`.
+    #[must_use]
+    pub fn with_stagger(mut self, eur_per_kwh: f64, seed: u64) -> Self {
+        self.stagger_eur_per_kwh = eur_per_kwh;
+        self.stagger_seed = seed;
+        self
+    }
+
+    /// This household's rank of `slot` in `[0, 1)`: a pure function of the
+    /// seed and the slot's UTC start, so every re-plan agrees with the last.
+    #[must_use]
+    pub fn stagger_rank(&self, slot: ems_core::prelude::Slot) -> f64 {
+        let epoch = ems_core::prelude::Slot::containing(time::OffsetDateTime::UNIX_EPOCH);
+        // SplitMix64's finaliser: consecutive slots and similar seeds land far
+        // apart, which a plain sum or xor would not.
+        let mut z = self.stagger_seed.wrapping_add(
+            epoch
+                .distance_to(slot)
+                .cast_unsigned()
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15),
+        );
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        // The top 53 bits are exactly what an f64 mantissa holds.
+        #[allow(clippy::cast_precision_loss)]
+        let rank = (z >> 11) as f64 / (1_u64 << 53) as f64;
+        rank
     }
 }
 

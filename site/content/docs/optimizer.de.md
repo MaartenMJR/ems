@@ -1,6 +1,6 @@
 +++
 title = "Energieplaner für den Haushalt"
-description = "Wie der ems-Planer E-Auto-Laden, Batteriespeicher, Wärmepumpe und Haushaltsgeräte über 48 Stunden Viertelstundenpreise plant, in den Grenzen von § 14a EnWG."
+description = "Wie der ems-Planer E-Auto-Laden, Batteriespeicher, Wärmepumpe und Haushaltsgeräte über 48 Stunden Viertelstundenpreise plant, in den Grenzen von § 14a EnWG, und Nachbarn mit einem Tarif staffelt."
 weight = 8
 
 [extra]
@@ -26,6 +26,14 @@ Eine günstige Viertelstunde allein macht das Laden eines Speichers noch nicht l
 ### Die § 14a-Bedingung gilt für den netzwirksamen Leistungsbezug, je Zeitscheibe {#the-ss-14a-constraint-is-on-the-netzwirksamer-leistungsbezug-per-slot}
 
 Reduziert der Netzbetreiber die Anlage nach § 14a EnWG, gilt die Grenze für den Netzbezug der steuerbaren Geräte, nicht für ihren gesamten Verbrauch; vor Ort genutzter Solarstrom erhöht also, womit sie laufen dürfen. Die angemeldete Ausstattung und die Inbetriebnahmedaten der Anlage bestimmen, welche Geräte sich die Reduzierung teilen. Der Planer wendet die Obergrenze in jeder betroffenen Zeitscheibe an und rechnet die anrechenbare Erzeugung vor Ort ein; der Wächter berechnet die zulässige Leistung in jedem Takt aus Live-Messwerten neu. [Netzregeln](@/docs/grid-rules.de.md#the-netzwirksamer-leistungsbezug-why-a-roof-lifts-the-ceiling).
+
+### Nachbarn mit demselben Tarif starten nicht gleichzeitig {#neighbours-on-one-tariff-do-not-start-at-once}
+
+Haushalte mit demselben dynamischen Tarif sehen dieselbe günstigste Viertelstunde, und starten sie gemeinsam, überlasten sie den Transformator ([arXiv:2610.05916](https://arxiv.org/abs/2610.05916)). Jede Box addiert deshalb einen festen Rang zum Bezugspreis: eine Zahl zwischen 0 und 1 je Viertelstunde, abgeleitet aus ihrer SHIP-Identität, gewichtet mit `stagger_eur_per_kwh` (Standard 1 ct/kWh, höchstens 10 ct). Fast gleiche Preise ordnet so jedes Haus anders, und dasselbe Haus behält seine Reihenfolge bei jeder Neuplanung.
+
+- Ein Haushalt zahlt höchstens das Gewicht je bezogener kWh; der Kostenbericht lässt es weg.
+- Die § 14a-Obergrenze bleibt eine Nebenbedingung, kein Rang kauft sich über sie hinweg.
+- In der Testsuite verteilen vierzig Häuser in einem vierstündigen günstigen Fenster ihre Ladevorgänge über das ganze Fenster, und die Spitze des Strangs sinkt unter die Hälfte des Gleichschritts.
 
 ### Das Gebäude wird exakt diskretisiert, nicht mit explizitem Euler {#the-building-is-discretised-exactly-not-by-explicit-euler}
 

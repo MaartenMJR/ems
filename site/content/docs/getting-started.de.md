@@ -73,7 +73,7 @@ Setup und `doctor` zeigen die Zeit seit dem letzten akzeptierten Heartbeat der S
 
 ## Die Prüfungen ausführen {#run-the-checks}
 
-Installiere `just`, `cargo-deny` und eine Container-Runtime und führe dann `just ci` aus. Es prüft Formatierung, Clippy, die Reinheit der Domain-Crates, Tests, Workspace-Verträge, Paketierung, Abhängigkeiten und rustdoc. Die Datenbanktests teilen sich einen lokalen PostgreSQL-Container; setze `EMS_TEST_POSTGRES`, um stattdessen einen vorhandenen Testserver zu nutzen.
+Installiere `just`, `cargo-deny`, `cargo-nextest` und eine Container-Runtime und führe dann `just ci` aus. Es prüft Formatierung, Clippy, die Reinheit der Domain-Crates, Tests, Workspace-Verträge, Paketierung, Abhängigkeiten und rustdoc. Die Datenbanktests teilen sich einen lokalen PostgreSQL-Container; setze `EMS_TEST_POSTGRES`, um stattdessen einen vorhandenen Testserver zu nutzen.
 
 Für den Browser-Regressionslauf startest du die drei Edge-Demos auf ihren Standardports und führst dann `node xtask/media.mjs release-preview` aus, mit installiertem Node 24 und Chrome. Unter Linux setzt du `CHROME` auf die ausführbare Datei des Browsers.
 

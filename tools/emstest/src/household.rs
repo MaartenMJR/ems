@@ -164,6 +164,26 @@ pub struct Write {
     pub outcome: Outcome,
 }
 
+/// The most breach episodes kept; later ones only extend the count.
+pub const BREACHES: usize = 1_000;
+
+/// What the meter may show above a cap before it counts: float noise, not a
+/// tolerance a HEMS could lean on.
+const CAP_NOISE_W: f64 = 1.0;
+
+/// An unbroken run of steps that exported past the feed-in cap.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Breach {
+    /// The end of the first step past the cap.
+    pub from: OffsetDateTime,
+    /// The end of the last step past the cap.
+    pub to: OffsetDateTime,
+    /// The highest export seen in the run, W.
+    pub worst_w: f64,
+    /// When it was seen.
+    pub worst_at: OffsetDateTime,
+}
+
 /// A simulated household.
 #[derive(Debug)]
 pub struct Household {
@@ -183,6 +203,9 @@ pub struct Household {
     recorded: Option<OffsetDateTime>,
     history: VecDeque<Reading>,
     writes: VecDeque<Write>,
+    cap: Option<Power>,
+    breaches: Vec<Breach>,
+    breach_steps: u64,
 }
 
 impl Household {
@@ -233,6 +256,9 @@ impl Household {
             recorded: None,
             history: VecDeque::new(),
             writes: VecDeque::new(),
+            cap: None,
+            breaches: Vec::new(),
+            breach_steps: 0,
         };
         // A zero-length step publishes the starting state, so the first read
         // a gateway makes already shows the load and the state of charge.
@@ -307,6 +333,32 @@ impl Household {
         }
     }
 
+    /// Hold every later step to exporting at most `cap`; `None` stops
+    /// watching. Breaches seen so far are kept.
+    pub fn set_feed_in_cap(&mut self, cap: Option<Power>) {
+        self.cap = cap;
+    }
+
+    /// The feed-in cap being watched.
+    #[must_use]
+    pub fn feed_in_cap(&self) -> Option<Power> {
+        self.cap
+    }
+
+    /// Runs of steps that exported past the cap, oldest first, at most
+    /// [`BREACHES`] of them.
+    #[must_use]
+    pub fn breaches(&self) -> &[Breach] {
+        &self.breaches
+    }
+
+    /// How many steps exported past the cap, including those beyond
+    /// [`BREACHES`] episodes.
+    #[must_use]
+    pub fn breach_steps(&self) -> u64 {
+        self.breach_steps
+    }
+
     /// Let `dt` pass, at most a second at a time.
     pub fn advance(&mut self, dt: Duration) {
         let mut left = dt;
@@ -358,7 +410,9 @@ impl Household {
         }
         let grid = load + battery - produced;
         let hours = dt.as_seconds_f64() / 3600.0;
+        let previous = self.now;
         self.now += dt;
+        self.watch_cap(-grid.get(), previous);
         self.produced_wh += produced.get() * hours;
         self.imported_wh += grid.get().max(0.0) * hours;
         self.exported_wh += (-grid.get()).max(0.0) * hours;
@@ -385,6 +439,33 @@ impl Household {
             exported_wh: counter(self.exported_wh),
             produced_wh: counter(self.produced_wh),
         };
+    }
+
+    /// Every step is judged, not only the recorded seconds: a HEMS that
+    /// exports past the cap between two readings has still exported past it.
+    fn watch_cap(&mut self, export_w: f64, previous: OffsetDateTime) {
+        let Some(cap) = self.cap else { return };
+        if export_w <= cap.get() + CAP_NOISE_W {
+            return;
+        }
+        self.breach_steps += 1;
+        let now = self.now;
+        if let Some(b) = self.breaches.last_mut()
+            && b.to == previous
+        {
+            b.to = now;
+            if export_w > b.worst_w {
+                b.worst_w = export_w;
+                b.worst_at = now;
+            }
+        } else if self.breaches.len() < BREACHES {
+            self.breaches.push(Breach {
+                from: now,
+                to: now,
+                worst_w: export_w,
+                worst_at: now,
+            });
+        }
     }
 
     fn unit(&mut self, unit: u8) -> Result<&mut Unit, Outcome> {
@@ -510,6 +591,59 @@ mod tests {
         assert!(r.grid_w.abs() < 10.0, "{r:?}");
         assert!(r.soc > 0.5);
         assert_eq!(house.history().count(), 601);
+    }
+
+    #[test]
+    fn every_step_past_the_cap_is_a_breach_and_one_run_is_one_episode() {
+        // No battery: what the roof makes beyond the load is exported.
+        let mut house = Household::new(Config {
+            battery_kwh: 0.0,
+            sun_kw: 3.0,
+            load_kw: 0.5,
+            ..config()
+        })
+        .unwrap();
+        house.set_feed_in_cap(Some(Power::from_kw(4.0)));
+        house.advance(Duration::seconds(5));
+        assert_eq!(house.breaches(), [], "2.5 kW is under the cap");
+
+        // The roof ramps, so a run starts a little after the sun does.
+        house.set_sun(7.0).unwrap();
+        house.advance(Duration::seconds(30));
+        house.set_sun(3.0).unwrap();
+        house.advance(Duration::seconds(30));
+        house.set_sun(7.0).unwrap();
+        house.advance(Duration::seconds(30));
+
+        let b = house.breaches();
+        assert_eq!(b.len(), 2, "{b:?}");
+        assert!(b[0].to - b[0].from > Duration::seconds(20), "{b:?}");
+        assert!((b[0].worst_w - 6_500.0).abs() < 50.0, "{b:?}");
+        assert!(b[0].from <= b[0].worst_at && b[0].worst_at <= b[0].to);
+
+        let steps = house.breach_steps();
+        house.advance(Duration::milliseconds(500));
+        assert_eq!(
+            house.breach_steps(),
+            steps + 1,
+            "a half-second step is judged too"
+        );
+    }
+
+    #[test]
+    fn an_unwatched_household_records_no_breach() {
+        let mut house = Household::new(Config {
+            battery_kwh: 0.0,
+            sun_kw: 8.0,
+            ..config()
+        })
+        .unwrap();
+        house.advance(Duration::seconds(10));
+        house.set_feed_in_cap(Some(Power::from_kw(4.0)));
+        house.set_feed_in_cap(None);
+        house.advance(Duration::seconds(10));
+        assert_eq!(house.breaches(), []);
+        assert_eq!(house.feed_in_cap(), None);
     }
 
     #[test]

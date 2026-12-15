@@ -26,7 +26,10 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+# Other people's HEMS in containers: testcontainers starts them, and its
+# reaper removes them even when a run is killed.
+peers = ["testcontainers>=4.15,<5"]
+dev = ["pytest>=8.0", "ruff>=0.6", "testcontainers>=4.15,<5"]
 
 [project.scripts]
 emstest = "emstest.cli:main"

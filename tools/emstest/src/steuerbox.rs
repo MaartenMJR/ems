@@ -212,6 +212,30 @@ fn held(
     }
 }
 
+/// Whether a limit write to the peer is in flight, or goes out within `deadline`.
+fn opening_limit_underway(
+    guard: &EnergyGuardActor,
+    peer: &eebus::model::AddressDevice,
+    now: core::time::Duration,
+    deadline: core::time::Duration,
+) -> bool {
+    match guard.next_limit_write(peer, now) {
+        NextWrite::AwaitingAnswer | NextWrite::Due => true,
+        NextWrite::Held { until, .. } => until.saturating_sub(now) <= deadline,
+        _ => false,
+    }
+}
+
+/// Whether a failsafe value still waits for the session's first acknowledged limit.
+fn awaiting_limit(
+    guard: &EnergyGuardActor,
+    peer: &eebus::model::AddressDevice,
+    now: core::time::Duration,
+) -> bool {
+    let next = guard.next_failsafe_write(peer, now);
+    [next.limit, next.duration_minimum].contains(&NextWrite::AwaitingLimit)
+}
+
 #[expect(clippy::too_many_lines, reason = "one event loop, read top to bottom")]
 async fn run(
     identity: Identity,
@@ -315,7 +339,11 @@ async fn run(
                         // rather than timed out.
                         let next = guard.next_failsafe_write(&peer, now);
                         let schedule = [next.limit, next.duration_minimum];
-                        if schedule.contains(&NextWrite::AwaitingLimit) {
+                        // The guard sends its opening limit itself (§2.11); while
+                        // that write is due or in flight, the values follow it.
+                        if schedule.contains(&NextWrite::AwaitingLimit)
+                            && !opening_limit_underway(&guard, &peer, now, deadline)
+                        {
                             log.push("failsafe-held", "awaiting an acknowledged limit");
                             let _ = reply.send(FailsafeAnswer::AwaitingLimit);
                             continue;
@@ -465,6 +493,13 @@ async fn run(
                 }
                 GuardEvent::LimitRefused { limit, error, .. } => {
                     log.push("limit-refused", format!("error {}", error.number()));
+                    // Values waiting on the opening limit wait for nothing now.
+                    if let (Some(pending), Some(peer)) = (&failsafe, &device)
+                        && awaiting_limit(&guard, peer, now)
+                        && guard.applied_failsafe(peer) != Some(pending.wanted)
+                    {
+                        settle(&mut failsafe, FailsafeAnswer::AwaitingLimit);
+                    }
                     answer(
                         &mut waiting,
                         |w| w.is_active == limit.is_active,

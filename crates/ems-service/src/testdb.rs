@@ -338,8 +338,13 @@ fn container_is_running() -> bool {
 /// The status rather than `.State.Running`, because the two disagree in exactly
 /// the case this exists for: a `dead` container reports `Running=false` and a
 /// status of `dead`, and a *stopped* one is already gone under `--rm`.
+/// Running, or being started by another test process: nextest runs every test
+/// in its own, and removing a container still `created` would kill its start.
 fn is_running(stdout: &[u8]) -> bool {
-    String::from_utf8_lossy(stdout).trim() == "running"
+    matches!(
+        String::from_utf8_lossy(stdout).trim(),
+        "running" | "created" | "restarting"
+    )
 }
 
 /// Wait until the server actually answers, or say what to do about it.

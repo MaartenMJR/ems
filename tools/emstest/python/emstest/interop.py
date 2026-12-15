@@ -1,4 +1,4 @@
-"""The interop suite: five steps any peer HEMS is put through, and their record.
+"""The interop suite: the steps any peer is put through, and their record.
 
 Each step drives the peer's :class:`~emstest.Steuerbox` and then reads what
 the peer says about itself, so the record states behaviour, not only a
@@ -20,7 +20,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
 
-from .errors import HemsError, LimitRefused
+from .errors import HemsError, LimitRefused, NotConnected
 from .house import House
 from .peers import Observation, Peer
 
@@ -41,10 +41,11 @@ FAILSAFE_TRIES = 3
 # margin for the peer's own poll.
 HEARTBEAT_TIMEOUT_S = 120
 MARGIN_S = 30
-# The five steps together; a container start or image pull is not counted.
+# The six steps together; a container start or image pull is not counted.
 BUDGET_S = 300
 
-STEPS = ("limit", "acknowledgement", "expiry", "failsafe values", "silence")
+STEPS = ("connection", "limit", "acknowledgement", "expiry", "failsafe values", "silence")
+CONNECT_S = 30
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,14 @@ def _wait(
         time.sleep(2)
 
 
+def _no_session(error: NotConnected) -> str:
+    """The suite's words for a failed session: the cause a peer gave, if it gave one."""
+    known = "the TLS handshake fails: "
+    if error.message.startswith(known):
+        return f"no SHIP session: the TLS handshake fails ({error.message[len(known) :]})"
+    return f"no SHIP session within {CONNECT_S} s"
+
+
 def _limited_at(kw: float) -> Callable[[Observation], bool | None]:
     def holds(o: Observation) -> bool | None:
         if o.limited is None or o.limit_kw is None:
@@ -123,11 +132,31 @@ def _limited_at(kw: float) -> Callable[[Observation], bool | None]:
 
 
 def run(peer: Peer, house: House) -> Record:
-    """Put ``peer`` through the five steps in order; never raises for a step."""
+    """Put ``peer`` through the steps in order; never raises for a step.
+
+    A peer the box cannot open a session to gets one row, the connection,
+    saying why: the rest would only repeat it.
+    """
     record = Record(peer.name, peer.version, datetime.now(UTC).date())
     add = record.results.append
     box = peer.box
     del house  # the household runs on its own; the steps act through the box
+
+    # 0: the SHIP session, mutual TLS and the handshake.
+    started = time.monotonic()
+    try:
+        peer.connect(timeout=CONNECT_S)
+    except NotConnected as e:
+        add(StepResult("connection", "failed", _no_session(e), time.monotonic() - started))
+        return record
+    add(
+        StepResult(
+            "connection",
+            "passed",
+            "opens a SHIP session with the box over mutual TLS",
+            time.monotonic() - started,
+        )
+    )
 
     # 1–2: the limit and its acknowledgement are one write. A peer ramps its
     # loads up after start; the limit's effect shows only against a load above it.
@@ -170,7 +199,7 @@ def run(peer: Peer, house: House) -> Record:
             else f"; its loadpoint still offers {_kw(acted.offered_kw)}"
         )
     record.results.insert(
-        0,
+        1,
         StepResult(
             "limit",
             "not observable" if ok is None else "passed" if ok else "failed",

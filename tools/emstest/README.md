@@ -122,7 +122,14 @@ house.wait(60)  # wall clock: sleeps; manual clock: steps at once
 house.wait_until(lambda r: r.soc > 0.8, within=3600)
 house.assert_import_at_most(4.2, within=15, hold=60)
 house.assert_export_at_most(0, within=15)
+house.feed_in_cap_kw = 5.88  # from now on, every step is judged against it
+house.breaches  # each run of steps past the cap, with its worst export
+house.assert_feed_in_cap_held()
 ```
+
+A household with a feed-in cap fails its test on any step past it: a
+`with House(...)` block on exit, a fixture's household at teardown. Every
+physics step counts, not only the recorded seconds.
 
 Without a setpoint, the battery manages itself like a hybrid inverter: it stores
 the surplus and covers the deficit. A model 704 setpoint takes over and reverts
@@ -161,15 +168,18 @@ On a terminal, `s`/`S` change the sun, `l`/`L` the load, and `q` quits.
 ## Against other HEMS
 
 ```
+pip install 'emstest[peers]'
 emstest interop evcc --write interop.md
+emstest interop jeebus --check interop.md
 ```
 
-This starts evcc from an image pinned by digest, in a container with its ports
-on loopback only, configures it for the household and a box with both SKIs, and
-runs five steps: limit, acknowledgement, expiry, failsafe values and a silent
-box. It writes a Markdown table of what evcc did into each page given;
-`--check PAGE…` exits 1 when any of them says otherwise. In pytest, set `EMSTEST_PEERS=evcc` for the `evcc`
-fixture. It needs Docker or Podman.
+Each peer runs in a container through testcontainers (Docker or Podman), ports
+on loopback only, and is removed afterwards, even when the run is killed. evcc
+comes from an image pinned by digest, jEEBus is built from a pinned commit. The
+six steps are connection, limit, acknowledgement, expiry, failsafe values and a
+silent box. `--write` puts the result table into each page; `--check` exits 1
+when a page says otherwise. In pytest, set `EMSTEST_PEERS=evcc,jeebus` for the
+`evcc` and `jeebus` fixtures.
 
 Each peer is a class in `emstest.peers` that configures, starts and reads
 one HEMS; the steps are shared. [Interoperability results](https://hupe1980.github.io/ems/docs/interop/)

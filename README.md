@@ -65,7 +65,7 @@ cargo run -p hemsd -- run --config /etc/hems/hemsd.toml
 
 ## Test a HEMS from Python
 
-`pip install emstest` gives any home energy manager a household to manage: a PV inverter, a battery and the grid connection meter over SunSpec Modbus TCP, and above it a § 14a control box (Steuerbox) that sends limits over EEBUS LPC. pytest fixtures change the sun and the load, and a failed assertion shows the evidence. `just emstest-ems` points it at ems's own gateway, and `just emstest-evcc` at evcc. [Testing with emstest](https://hupe1980.github.io/ems/docs/emstest/) · [Interoperability](https://hupe1980.github.io/ems/docs/interop/) · [Package](tools/emstest/README.md)
+`pip install emstest` gives any home energy manager a household to manage: a PV inverter, a battery and the grid connection meter over SunSpec Modbus TCP, and above it a § 14a control box (Steuerbox) that sends limits over EEBUS LPC. pytest fixtures change the sun and the load, and a failed assertion shows the evidence. `just emstest-ems` points it at ems's own gateway, and `just emstest-peer evcc` or `jeebus` at another HEMS. [Testing with emstest](https://hupe1980.github.io/ems/docs/emstest/) · [Interoperability](https://hupe1980.github.io/ems/docs/interop/) · [Package](tools/emstest/README.md)
 
 ## Replace a part
 
@@ -87,7 +87,7 @@ Build the documentation site with `just site-build` (Rust via rustup, Node, Pyth
 
 ## ✅ Quality
 
-1 707 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
+1 714 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
 check that keeps clocks and sockets out of the domain crates, the whole suite,
 the workspace guards, `cargo-deny` and the docs. Workspace guards include:
 

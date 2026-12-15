@@ -211,6 +211,8 @@ EEBUS is the protocol German § 14a control boxes and many appliances use. Its S
 
 For appliances, the gateway dials the appliance's SHIP endpoint (port 4712 by convention) and accepts only the SKI configured in `ski`. Open **Setup** to check the last Steuerbox heartbeat. How limits, heartbeats and the failsafe interact is described in [the EEBUS limitation machine](@/docs/grid-rules.md#the-eebus-limitation-machine).
 
+The gateway's TLS offers the ECDHE-ECDSA suites with AES-GCM and ChaCha20-Poly1305. It does not offer `TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256`, the suite SHIP marks as mandatory, because the TLS library it uses implements no CBC suite. A box or appliance that offers that suite alone gets no session: the TLS handshake fails for lack of a common cipher suite. [Interoperability](@/docs/interop.md#jeebus-results) records one such peer.
+
 ## Commission an industrial OPC UA meter
 
 OPC UA is the client–server protocol of industrial automation. The industrial gateway `cemsd` (built with `--features opcua`) reads one cumulative import register from a plant's OPC UA server over an encrypted session.

@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use ems_core::prelude::{AssetId, CompressorState, Energy, Horizon, Power, Programme, Slot, Soc};
 use ems_forecast::{Band, Forecast};
 use ems_optimizer::model::{
-    BatteryModel, DhwModel, EvSession, HeatPumpModel, PlanningLimits, Problem, SteuVeDevices,
-    ThermalModel, TimedLimit,
+    BatteryModel, DhwModel, EvSession, HeatPumpModel, Objective, PlanningLimits, Problem,
+    SteuVeDevices, ThermalModel, TimedLimit,
 };
 use ems_optimizer::solve::{AssetNames, SolveError, Solved};
 use ems_optimizer::{DhwTarget, Risk};
@@ -72,10 +72,16 @@ fn shaped(h: Horizon, watts: f64, active: &[usize]) -> Forecast {
 
 /// A price stack whose energy price is `ct[i]` in slot `i`, everything else flat.
 fn prices(h: Horizon, ct: &[i64]) -> PriceStack {
+    let exact: Vec<Decimal> = ct.iter().map(|c| Decimal::new(*c, 0)).collect();
+    spot_prices(h, &exact)
+}
+
+/// [`prices`] for prices that are not whole cents.
+fn spot_prices(h: Horizon, ct: &[Decimal]) -> PriceStack {
     let spot: BTreeMap<Slot, Decimal> = h
         .slots()
         .enumerate()
-        .map(|(i, s)| (s, Decimal::new(ct[i % ct.len()], 0)))
+        .map(|(i, s)| (s, ct[i % ct.len()]))
         .collect();
     let tariff = Tariff {
         energy: EnergyPrice::Dynamic {
@@ -319,6 +325,130 @@ fn the_paragraph_14a_ceiling_bounds_what_the_plan_asks_for() {
             f.battery_charge
         );
     }
+}
+
+/// A night of day-ahead prices in tenths of a cent: four dear quarter hours,
+/// a sixteen-quarter-hour window whose prices differ by under half a cent, and
+/// four dear ones again.
+fn cheap_night(h: Horizon) -> PriceStack {
+    let window = [
+        103, 101, 104, 100, 102, 104, 101, 103, 102, 100, 104, 101, 103, 102, 104, 101,
+    ];
+    let ct: Vec<Decimal> = [300; 4]
+        .into_iter()
+        .chain(window)
+        .chain([300; 4])
+        .map(|tenths| Decimal::new(tenths, 1))
+        .collect();
+    spot_prices(h, &ct)
+}
+
+#[test]
+fn a_households_rank_of_a_quarter_hour_is_its_own_and_never_changes() {
+    let mine = Objective::cost().with_stagger(0.01, 7);
+    let theirs = Objective::cost().with_stagger(0.01, 8);
+    let slots: Vec<Slot> = horizon(96).slots().collect();
+    let ranks: Vec<f64> = slots.iter().map(|s| mine.stagger_rank(*s)).collect();
+    assert!(ranks.iter().all(|r| (0.0..1.0).contains(r)));
+    assert_eq!(
+        ranks,
+        slots
+            .iter()
+            .map(|s| mine.stagger_rank(*s))
+            .collect::<Vec<_>>()
+    );
+    let same = slots
+        .iter()
+        .filter(|s| (mine.stagger_rank(**s) - theirs.stagger_rank(**s)).abs() < 1e-12)
+        .count();
+    assert_eq!(same, 0, "neighbouring keys rank alike");
+    let mean = ranks.iter().sum::<f64>() / 96.0;
+    assert!(
+        (0.35..0.65).contains(&mean),
+        "a day of ranks averages {mean}"
+    );
+}
+
+#[test]
+fn homes_on_one_cheap_window_stagger_their_starts_and_none_exceeds_its_limit() {
+    // arXiv:2610.05916: homes that each minimised their own cost drove a rural
+    // transformer to 253 % at 30 % penetration, because they all chose the same
+    // quarter hours. Forty homes, one tariff, one § 14a limit each.
+    const HOMES: u64 = 40;
+    const LIMIT_KW: f64 = 6.0;
+    let h = horizon(24);
+    let p = cheap_night(h);
+    let pv = flat(h, 0.0);
+    let load = flat(h, 400.0);
+    let ev = EvSession {
+        arrival: None,
+        energy_now: Energy::from_kwh(20.0),
+        energy_target: Energy::from_kwh(25.0),
+        capacity: Energy::from_kwh(60.0),
+        max_charge: Power::from_kw(11.0),
+        min_charge: Power::from_kw(4.14),
+        efficiency: 0.92,
+        departure: h.get(20).unwrap(),
+    };
+    let limits =
+        PlanningLimits::default().with_steuve(TimedLimit::always(Power::from_kw(LIMIT_KW)));
+    let plan = |objective: Objective| {
+        let problem = Problem::new(h, &p, &pv, &load)
+            .with_ev(ev)
+            .with_limits(limits.clone())
+            .with_objective(objective);
+        solve(&problem, &names(), T0).unwrap()
+    };
+    let draw = |s: &Solved| -> Vec<f64> { s.flows.iter().map(|f| f.ev_charge.kw()).collect() };
+    let cost = |s: &Solved| -> f64 {
+        s.flows
+            .iter()
+            .zip(&p.slots)
+            .map(|(f, price)| f.grid_import.kw() * 0.25 * price.import_f64())
+            .sum()
+    };
+
+    let alike = plan(Objective::cost());
+    let mut street = vec![0.0; h.len];
+    let mut starts = std::collections::BTreeSet::new();
+    for home in 0..HOMES {
+        let own = plan(Objective::cost().with_stagger(0.01, home));
+        for (i, kw) in draw(&own).into_iter().enumerate() {
+            // The § 14a limit is a constraint: no rank buys past it.
+            assert!(
+                kw <= LIMIT_KW + 1e-6,
+                "home {home} drew {kw} kW in slot {i}"
+            );
+            street[i] += kw;
+        }
+        starts.insert(own.flows.iter().position(|f| f.ev_charge > Power::ZERO));
+        // …and the spread is cheap: at most a cent per kilowatt-hour.
+        let charged = own
+            .flows
+            .iter()
+            .map(|f| f.grid_import.kw() * 0.25)
+            .sum::<f64>();
+        assert!(
+            cost(&own) <= cost(&alike) + 0.01 * charged + 1e-9,
+            "home {home} paid {} € against {} €",
+            cost(&own),
+            cost(&alike)
+        );
+    }
+
+    let synchronised = draw(&alike).into_iter().fold(0.0, f64::max) * HOMES as f64;
+    let peak = street.iter().copied().fold(0.0, f64::max);
+    assert!(starts.len() >= 6, "forty homes started in only {starts:?}");
+    // In step, every home draws its limit in the same quarter hour; each needs
+    // about four of the sixteen, so a quarter of that is the floor.
+    assert!(
+        peak <= 0.5 * synchronised,
+        "the street peaked at {peak:.0} kW against {synchronised:.0} kW in step"
+    );
+    assert!(
+        street[..4].iter().chain(&street[20..]).all(|kw| *kw == 0.0),
+        "nobody charges outside the cheap window: {street:?}"
+    );
 }
 
 #[test]

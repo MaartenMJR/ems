@@ -1,0 +1,9 @@
+# Every test runs in its own process; slow ones are named, not waited on silently.
+[profile.default]
+slow-timeout = { period = "60s" }
+fail-fast = false
+
+[profile.ci]
+# No retries: they would hide a flaky test. A test hung for 20 minutes ends.
+slow-timeout = { period = "120s", terminate-after = 10 }
+failure-output = "immediate-final"

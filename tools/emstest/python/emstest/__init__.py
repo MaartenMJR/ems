@@ -17,12 +17,13 @@ means the test is.
 
 from ._native import __version__, sunspec_offset
 from .errors import HemsError, LimitRefused, NoAnswer, NotConnected
-from .house import DEVICES, House, Reading, Write
+from .house import DEVICES, Breach, House, Reading, Write
 from .steuerbox import Acknowledgement, Event, Steuerbox
 
 __all__ = [
     "DEVICES",
     "Acknowledgement",
+    "Breach",
     "Event",
     "HemsError",
     "House",

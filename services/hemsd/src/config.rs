@@ -299,7 +299,7 @@ impl RiskSettings {
 /// a sum of two currencies and behaves only because the two happen to be numbers
 /// of a similar size. Expressed as prices they are comparable with every other
 /// term, they add up, and setting one to zero switches it off.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Preferences {
     /// What a kilogram of carbon dioxide is worth avoiding, €/kg.
@@ -319,15 +319,62 @@ pub struct Preferences {
     /// is what somebody who bought a battery for autarky actually wants, and it
     /// belongs in the objective rather than in a marketing figure.
     pub autarky_eur_per_kwh: f64,
+    /// Weight of this box's rank added to the import price, €/kWh; zero is off.
+    ///
+    /// Spreads neighbours on one tariff across a cheap window instead of all
+    /// starting in its cheapest quarter hour. Costs at most this per imported
+    /// kWh; the § 14a limit stays a constraint.
+    pub stagger_eur_per_kwh: f64,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            co2_eur_per_kg: 0.0,
+            autarky_eur_per_kwh: 0.0,
+            stagger_eur_per_kwh: 0.01,
+        }
+    }
 }
 
 impl Preferences {
-    /// These preferences as the optimiser's own type.
+    /// The most [`Preferences::stagger_eur_per_kwh`] may be, €/kWh.
+    ///
+    /// Above a third of a retail price the rank, not the tariff, would decide
+    /// when the car charges.
+    pub const STAGGER_MAX_EUR_PER_KWH: f64 = 0.10;
+
+    /// The first preference that is not a price: negative, not a number, or
+    /// a stagger above [`Preferences::STAGGER_MAX_EUR_PER_KWH`].
+    ///
+    /// Refused at start rather than read as zero: a mistyped weight would
+    /// otherwise plan as though nobody had asked.
     #[must_use]
-    pub fn objective(&self) -> ems_optimizer::model::Objective {
+    pub fn refused(&self) -> Option<&'static str> {
+        [
+            ("co2_eur_per_kg", self.co2_eur_per_kg, f64::INFINITY),
+            (
+                "autarky_eur_per_kwh",
+                self.autarky_eur_per_kwh,
+                f64::INFINITY,
+            ),
+            (
+                "stagger_eur_per_kwh",
+                self.stagger_eur_per_kwh,
+                Self::STAGGER_MAX_EUR_PER_KWH,
+            ),
+        ]
+        .into_iter()
+        .find_map(|(name, v, max)| (!v.is_finite() || v < 0.0 || v > max).then_some(name))
+    }
+
+    /// These preferences as the optimiser's own type, staggered by `seed`.
+    #[must_use]
+    pub fn objective(&self, seed: u64) -> ems_optimizer::model::Objective {
         ems_optimizer::model::Objective::cost()
             .with_carbon_price(self.co2_eur_per_kg)
             .with_autarky_premium(self.autarky_eur_per_kwh)
+            .with_stagger(self.stagger_eur_per_kwh, seed)
     }
 }
 
@@ -2639,6 +2686,32 @@ asset = "netzanschluss"
         // And with nothing stated, the box prices on the publication.
         let plain = TariffSettings::default().tariff(&site, BTreeMap::new());
         assert_eq!(plain.levies_by_year, Levies::published());
+    }
+
+    #[test]
+    fn a_preference_that_cannot_be_a_price_is_named() {
+        let prefs = |text: &str| toml::from_str::<Preferences>(text).unwrap().refused();
+        assert_eq!(prefs(""), None, "the defaults are prices");
+        assert_eq!(Preferences::default().stagger_eur_per_kwh, 0.01);
+        assert_eq!(
+            prefs("stagger_eur_per_kwh = 0.0"),
+            None,
+            "zero switches it off"
+        );
+        assert_eq!(
+            prefs("stagger_eur_per_kwh = -0.01"),
+            Some("stagger_eur_per_kwh")
+        );
+        assert_eq!(
+            prefs("stagger_eur_per_kwh = nan"),
+            Some("stagger_eur_per_kwh")
+        );
+        assert_eq!(prefs("stagger_eur_per_kwh = 0.1"), None);
+        assert_eq!(
+            prefs("stagger_eur_per_kwh = 0.5"),
+            Some("stagger_eur_per_kwh")
+        );
+        assert_eq!(prefs("co2_eur_per_kg = -1.0"), Some("co2_eur_per_kg"));
     }
 
     #[test]

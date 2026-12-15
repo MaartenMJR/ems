@@ -139,8 +139,16 @@ def test_hemsd_recognises_each_device(device, says):
 
 def test_hemsd_holds_the_roofs_statutory_feed_in_cap(hemsd):
     house, _, _ = hemsd
-    house.assert_export_at_most(FEED_IN_CAP_KW + 0.05, within=60, hold=20)
+    house.wait(10)  # the roof ramps up first; a bound met before that says nothing
+    house.assert_export_at_most(FEED_IN_CAP_KW, within=60, hold=20)
     assert any(w.device == "inverter" and w.model == 123 and w.ok for w in house.writes)
+    # From here every step counts: cloud edges and a kettle, and the cap holds
+    # through each, not only once the HEMS has caught up.
+    house.feed_in_cap_kw = FEED_IN_CAP_KW
+    for sun, load in ((3, 0.5), (8, 0.5), (8, 2.5), (8, 0.3), (5, 0.3), (8, 0.5)):
+        house.sun_kw, house.load_kw = sun, load
+        house.wait(15)
+    house.assert_feed_in_cap_held()
 
 
 def test_hemsd_acknowledges_a_limit_and_the_failsafe_values(hemsd):

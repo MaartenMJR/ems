@@ -31,7 +31,7 @@ systems_title = "Choose your edge system"
 fleet_label = "Fleet interfaces"
 
 protocols_title = "Speaks the protocols the German market uses"
-protocols_lead = "Read-only device profiles rest on the manufacturer’s documents. EEBUS is tested against simulated peers and evcc, and is not certified."
+protocols_lead = "Read-only device profiles rest on the manufacturer’s documents. EEBUS is tested against simulated peers, evcc and jEEBus, and is not certified."
 protocols_link = "Devices and drivers"
 protocols_test = "Test any HEMS with emstest"
 
@@ -134,7 +134,7 @@ a = "§ 14a EnWG lets the network operator limit the grid draw of controllable d
 
 [[extra.faq]]
 q = "Which inverters and devices can connect?"
-a = "The home gateway reads SunSpec inverters and meters over Modbus TCP or RS-485, KOSTAL PLENTICORE and Sungrow SH hybrid inverters through device profiles, and wired M-Bus heat meters. It connects to EEBUS devices and S2 energy managers. The profiles only read, and rest on the manufacturer’s documents. The industrial service reads OPC UA import registers. The building demo uses simulated equipment. EEBUS interoperability is tested against simulated peers and evcc; it is not certified."
+a = "The home gateway reads SunSpec inverters and meters over Modbus TCP or RS-485, KOSTAL PLENTICORE and Sungrow SH hybrid inverters through device profiles, and wired M-Bus heat meters. It connects to EEBUS devices and S2 energy managers. The profiles only read, and rest on the manufacturer’s documents. The industrial service reads OPC UA import registers. The building demo uses simulated equipment. EEBUS interoperability is tested against simulated peers, evcc and jEEBus; it is not certified."
 
 [[extra.faq]]
 q = "How does the household gateway use a Steuerbox?"
@@ -147,6 +147,14 @@ a = "Install emstest with pip install emstest. It runs a simulated household (PV
 [[extra.faq]]
 q = "Does ems work with evcc?"
 a = "emstest runs evcc in a container against its simulated household and Steuerbox. evcc 0.321.0 acknowledges a § 14a limit, brings its loadpoint under it within one control cycle, accepts the failsafe values and falls back to them when the box goes silent. The interoperability page shows each step."
+
+[[extra.faq]]
+q = "Which TLS cipher suites does the gateway's EEBUS connection offer?"
+a = "ECDHE-ECDSA with AES-GCM or ChaCha20-Poly1305. It does not offer TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256, the suite SHIP marks as mandatory, so a control box that offers only that suite cannot connect. jEEBus 1.1.0 is such a peer."
+
+[[extra.faq]]
+q = "Do all homes on one dynamic tariff charge at the same time?"
+a = "No. Each gateway adds a small fixed rank per quarter hour, derived from its own identity, to the import price: 1 ct/kWh by default. Homes then pick different quarter hours within a cheap window, and the § 14a limit is never relaxed."
 
 [[extra.faq]]
 q = "Can the household gateway work offline?"

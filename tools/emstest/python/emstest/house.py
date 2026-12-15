@@ -18,7 +18,7 @@ from typing import Literal
 from . import _native, _report
 from .errors import HemsError
 
-__all__ = ["DEVICES", "House", "Reading", "Write"]
+__all__ = ["DEVICES", "Breach", "House", "Reading", "Write"]
 
 #: Which device answers on which Modbus unit (as in ``hemsd house``).
 DEVICES: dict[str, int] = {
@@ -108,6 +108,27 @@ class Reading:
 
 
 @dataclass(frozen=True, slots=True)
+class Breach:
+    """An unbroken run of household steps that exported past the feed-in cap."""
+
+    start: datetime
+    end: datetime
+    worst_kw: float
+    worst_at: datetime
+
+    @property
+    def seconds(self) -> float:
+        """How long the run lasted, from the end of its first step to the end of its last."""
+        return (self.end - self.start).total_seconds()
+
+    def __str__(self) -> str:
+        return (
+            f"{self.start:%H:%M:%S}–{self.end:%H:%M:%S} ({self.seconds:g} s)  "
+            f"worst {self.worst_kw:.2f} kW at {self.worst_at:%H:%M:%S}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Write:
     """One Modbus write the HEMS made, and how the device answered it."""
 
@@ -177,6 +198,7 @@ class House:
         port: int = 0,
         exposed: bool = False,
         start: datetime | None = None,
+        feed_in_cap_kw: float | None = None,
     ) -> None:
         if clock not in ("wall", "manual"):
             raise ValueError(f'clock is "wall" or "manual", not {clock!r}')
@@ -204,6 +226,8 @@ class House:
             start=start.timestamp(),
         )
         self._open = True
+        if feed_in_cap_kw is not None:
+            self.feed_in_cap_kw = feed_in_cap_kw
 
     # ── where and what ──────────────────────────────────────────────────────
 
@@ -249,7 +273,31 @@ class House:
     def load_kw(self, kw: float) -> None:
         self._native.set_load(_kw(kw, "load_kw"))
 
+    @property
+    def feed_in_cap_kw(self) -> float | None:
+        """The most the household may export, judged on every step from when it is set.
+
+        Set it to the roof's cap (for a § 9 EEG cap, the share of the installed
+        power) once the HEMS has had its chance to take over; ``None`` stops
+        watching. A ``with House(...)`` block fails on exit if any step
+        exported past it, so a test cannot forget to look.
+        """
+        return self._native.feed_in_cap
+
+    @feed_in_cap_kw.setter
+    def feed_in_cap_kw(self, kw: float | None) -> None:
+        self._native.set_feed_in_cap(None if kw is None else _kw(kw, "feed_in_cap_kw"))
+
     # ── what happened ───────────────────────────────────────────────────────
+
+    @property
+    def breaches(self) -> list[Breach]:
+        """Runs of steps that exported past :attr:`feed_in_cap_kw`, oldest first."""
+        _, runs = self._native.breaches()
+        return [
+            Breach(_when(start), _when(end), worst / 1000, _when(at))
+            for start, end, worst, at in runs
+        ]
 
     @property
     def reading(self) -> Reading:
@@ -345,6 +393,27 @@ class House:
             lambda r: -r.grid_kw,
         )
 
+    def assert_feed_in_cap_held(self) -> None:
+        """No step since :attr:`feed_in_cap_kw` was set exported past it.
+
+        Every physics step counts, not only the recorded seconds, so a breach
+        between two readings is still a breach.
+        """
+        steps, _ = self._native.breaches()
+        if not steps:
+            return
+        runs = self.breaches
+        worst = max(runs, key=lambda b: b.worst_kw)
+        listed = "\n".join(f"    {b}" for b in runs[:10])
+        more = f"\n    … and {len(runs) - 10} more" if len(runs) > 10 else ""
+        around = self.history(worst.worst_at - timedelta(seconds=5))[:11]
+        at = next((i for i, r in enumerate(around) if r.at >= worst.worst_at), None)
+        raise HemsError(
+            f"grid export went past the {self.feed_in_cap_kw:.2f} kW feed-in cap in "
+            f"{steps} step(s), {len(runs)} run(s); worst {worst.worst_kw:.2f} kW",
+            f"  runs:\n{listed}{more}\n{self._evidence(around, around=at)}",
+        )
+
     @staticmethod
     def _bound(kw: float) -> float:
         bound = _kw(kw, "kw")
@@ -401,8 +470,11 @@ class House:
     def __enter__(self) -> House:
         return self
 
-    def __exit__(self, *_: object) -> None:
+    def __exit__(self, kind: type[BaseException] | None, *_: object) -> None:
         self.close()
+        # A test already failing keeps its own error; otherwise a breach is one.
+        if kind is None:
+            self.assert_feed_in_cap_held()
 
     def __repr__(self) -> str:
         if not hasattr(self, "_native"):

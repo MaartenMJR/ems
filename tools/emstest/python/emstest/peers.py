@@ -15,12 +15,11 @@ directory and removed with it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import shutil
-import socket
-import subprocess
 import tempfile
 import time
 import urllib.request
@@ -30,11 +29,22 @@ from pathlib import Path
 from typing import Protocol
 
 from . import _native
-from .errors import PeerFailed, PeerUnavailable
+from .errors import NotConnected, PeerFailed, PeerUnavailable
 from .house import House
 from .steuerbox import Steuerbox
 
-__all__ = ["EVCC_IMAGE", "PEERS", "Evcc", "Image", "Observation", "Peer", "container_house"]
+__all__ = [
+    "EVCC_IMAGE",
+    "JEEBUS_IMAGE",
+    "PEERS",
+    "Evcc",
+    "Image",
+    "Jeebus",
+    "Observation",
+    "Peer",
+    "container_house",
+    "jeebus_observation",
+]
 
 EVCC_IMAGE = (
     "evcc/evcc:0.321.0@sha256:22e4fa39d341002b0e6428702c58f0cc61f124bd53b160222aeecad2634f3e08"
@@ -84,27 +94,33 @@ class Peer(Protocol):
     version: str
     box: Steuerbox
 
+    def connect(self, timeout: float = 30.0) -> None: ...
+
     def observe(self) -> Observation: ...
 
     def logs(self, lines: int = 40) -> str: ...
 
 
-def _runtime(preferred: str | None) -> str:
-    for name in [preferred] if preferred else ["docker", "podman"]:
-        if name and shutil.which(name):
-            probe = subprocess.run([name, "info"], capture_output=True, text=True, timeout=30)
-            if probe.returncode == 0:
-                return name
-    raise PeerUnavailable(
-        "no container runtime: install Docker or Podman, or start it"
-        + (f" ({preferred} was asked for)" if preferred else "")
-    )
+def _docker() -> object:
+    """A client for the container engine, or :class:`PeerUnavailable` saying why not.
 
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    Docker, or Podman through ``DOCKER_HOST``: testcontainers talks to either.
+    """
+    try:
+        import docker
+        import testcontainers  # noqa: F401  (the runner below needs it)
+    except ImportError as e:
+        raise PeerUnavailable(
+            "peers run through testcontainers: pip install 'emstest[peers]'"
+        ) from e
+    try:
+        client = docker.from_env()
+        client.ping()
+    except Exception as e:
+        raise PeerUnavailable(
+            "no container engine: start Docker, or point DOCKER_HOST at Podman's socket"
+        ) from e
+    return client
 
 
 def get_json(url: str, *, timeout: float = 5.0, limit: int = _MAX_STATE) -> object:
@@ -121,111 +137,89 @@ def get_json(url: str, *, timeout: float = 5.0, limit: int = _MAX_STATE) -> obje
     return json.loads(body)
 
 
-def _household_host(runtime: str) -> tuple[str, str]:
+def _household_host() -> tuple[str, str]:
     """Where a household listens for a container, and how the container names it.
 
     Docker Desktop forwards ``host.docker.internal`` to the host's loopback.
     A Linux engine reaches the host on the bridge's gateway address, which
     only the host and its containers share.
     """
-    info = subprocess.run(
-        [runtime, "info", "--format", "{{.OperatingSystem}}"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-    ).stdout
-    if "Docker Desktop" in info:
+    client = _docker()
+    if "Docker Desktop" in str(client.info().get("OperatingSystem", "")):  # type: ignore[attr-defined]
         return "127.0.0.1", "host.docker.internal"
-    gateway = subprocess.run(
-        [
-            runtime,
-            "network",
-            "inspect",
-            "bridge",
-            "--format",
-            "{{range .IPAM.Config}}{{.Gateway}}{{end}}",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=30,
-    ).stdout.strip()
+    config = client.networks.get("bridge").attrs.get("IPAM", {}).get("Config") or []  # type: ignore[attr-defined]
+    gateway = next((c["Gateway"] for c in config if c.get("Gateway")), None)
     if not gateway:
-        raise PeerUnavailable(f"{runtime} names no gateway for its bridge network")
+        raise PeerUnavailable("the container engine names no gateway for its bridge network")
     return gateway, "host.docker.internal"
 
 
-def container_house(*, runtime: str | None = None, **kwargs: object) -> House:
+def container_house(**kwargs: object) -> House:
     """A :class:`~emstest.House` a peer container can reach, and nothing beyond the host."""
-    listen, _ = _household_host(_runtime(runtime))
+    listen, _ = _household_host()
     return House(host=listen, exposed=listen != "127.0.0.1", **kwargs)  # type: ignore[arg-type]
 
 
-class _Container:
-    """One container on the bridge network, its ports on 127.0.0.1."""
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
-    def __init__(self, runtime: str, image: Image, name: str) -> None:
-        self.runtime, self.image, self.name = runtime, image, name
+
+class _Container:
+    """One peer container on the bridge network, its ports on 127.0.0.1 only.
+
+    testcontainers starts it, and its reaper (Ryuk) removes it when this
+    process ends, however it ends: a run killed mid-test leaves nothing behind.
+    The engine picks each host port, so two runs never race for one.
+    """
+
+    def __init__(self, image: str) -> None:
+        self.image = image
         self.ports: dict[int, int] = {}
+        self._running: object | None = None
 
     def household_host(self) -> tuple[str, str]:
-        return _household_host(self.runtime)
+        return _household_host()
 
     def start(self, mounts: dict[Path, str], ports: list[int], command: list[str]) -> None:
-        for attempt in range(2):
-            self.ports = {inside: _free_port() for inside in ports}
-            args = [self.runtime, "run", "--detach", "--rm", "--name", self.name]
-            args += ["--add-host", "host.docker.internal:host-gateway"]
-            for inside, outside in self.ports.items():
-                args += ["--publish", f"127.0.0.1:{outside}:{inside}"]
-            for source, target in mounts.items():
-                args += ["--volume", f"{source}:{target}:ro"]
-            run = subprocess.run(
-                [*args, self.image.reference, *command], capture_output=True, text=True, timeout=600
-            )
-            if run.returncode == 0:
-                return
-            taken = any(
-                why in run.stderr for why in ("address already in use", "port is already allocated")
-            )
-            if not (taken and attempt == 0):
-                if "pull access denied" in run.stderr or "manifest unknown" in run.stderr:
-                    raise PeerUnavailable(f"the image {self.image.reference} cannot be pulled")
-                raise PeerFailed(
-                    f"{self.runtime} could not start {self.image.reference}"
-                    + (f" on ports {sorted(self.ports.values())}" if taken else "")
-                    + f": {run.stderr.strip()[-400:]}"
-                )
+        import docker.errors
+        from testcontainers.core.container import DockerContainer
+
+        _docker()
+        container = DockerContainer(self.image).with_command(command)
+        container.with_kwargs(extra_hosts={"host.docker.internal": "host-gateway"})
+        for inside in ports:
+            # `with_bind_ports` takes a port number only; the engine takes an
+            # address with it, and loopback is the point.
+            container.ports[f"{inside}/tcp"] = ("127.0.0.1", None)
+        for source, target in mounts.items():
+            container.with_volume_mapping(str(source), target, "ro")
+        try:
+            container.start()
+        except docker.errors.ImageNotFound as e:
+            raise PeerUnavailable(f"the image {self.image} cannot be pulled") from e
+        except docker.errors.APIError as e:
+            raise PeerFailed(f"the container engine could not start {self.image}: {e}") from e
+        self._running = container
+        self.ports = {inside: int(container.get_exposed_port(inside)) for inside in ports}
 
     def bindings(self) -> dict[str, object]:
-        """Network mode and port bindings, as the runtime reports them."""
-        out = subprocess.run(
-            [
-                self.runtime,
-                "inspect",
-                self.name,
-                "--format",
-                "{{json .HostConfig.NetworkMode}} {{json .HostConfig.PortBindings}}",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        ).stdout
-        mode, _, bindings = out.strip().partition(" ")
-        return {"mode": json.loads(mode), "ports": json.loads(bindings or "{}")}
+        """Network mode and port bindings, as the engine reports them."""
+        assert self._running is not None
+        wrapped = self._running.get_wrapped_container()  # type: ignore[attr-defined]
+        wrapped.reload()
+        host = wrapped.attrs["HostConfig"]
+        return {"mode": host["NetworkMode"], "ports": host["PortBindings"] or {}}
 
     def logs(self, lines: int) -> str:
-        run = subprocess.run(
-            [self.runtime, "logs", "--tail", str(lines), self.name],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        return _no_pem(run.stdout + run.stderr)
+        if self._running is None:
+            return ""
+        out, err = self._running.get_logs()  # type: ignore[attr-defined]
+        text = _ANSI.sub("", (out + err).decode(errors="replace"))
+        return _no_pem("\n".join(text.splitlines()[-lines:]))
 
     def stop(self) -> None:
-        subprocess.run(
-            [self.runtime, "rm", "--force", self.name], capture_output=True, text=True, timeout=60
-        )
+        if self._running is not None:
+            self._running.stop()  # type: ignore[attr-defined]
+            self._running = None
 
 
 def _pem(kind: str, text: str) -> re.Match[str] | None:
@@ -341,17 +335,14 @@ class Evcc:
         house: House,
         *,
         image: str = EVCC_IMAGE,
-        runtime: str | None = None,
         timeout: float = 90.0,
     ) -> None:
         self.image = Image(image)
         self.version = self.image.tag
         self.house = house
-        self._runtime = _runtime(runtime)
         self._dir = Path(tempfile.mkdtemp(prefix="emstest-evcc-"))
         os.chmod(self._dir, 0o700)
-        name = f"emstest-evcc-{os.getpid()}-{id(self):x}"
-        self._container = _Container(self._runtime, self.image, name)
+        self._container = _Container(self.image.reference)
         try:
             pem = self._dir / "evcc.pem"
             self.ski = _native.identity_ski(str(pem))
@@ -385,7 +376,7 @@ class Evcc:
             self._container.start(
                 {config: "/etc/evcc.yaml"}, [_SHIP, _API], ["evcc", "--config", "/etc/evcc.yaml"]
             )
-            self._wait(timeout)
+            self._ready(timeout)
         except BaseException:
             self.close()
             raise
@@ -398,7 +389,7 @@ class Evcc:
     def api(self) -> str:
         return f"http://127.0.0.1:{self._container.ports[_API]}"
 
-    def _wait(self, timeout: float) -> None:
+    def _ready(self, timeout: float) -> None:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             try:
@@ -416,10 +407,10 @@ class Evcc:
                 f"evcc did not report the household's grid power within {timeout:g} s\n\n"
                 + self.logs()
             )
-        try:
-            self.box.connect(self.ship, timeout=max(5.0, deadline - time.monotonic()))
-        except Exception as e:
-            raise PeerFailed(f"the box could not connect to evcc: {e}\n\n{self.logs()}") from e
+
+    def connect(self, timeout: float = 30.0) -> None:
+        """Open the box's SHIP session to evcc; :class:`NotConnected` says why not."""
+        self.box.connect(self.ship, timeout=timeout)
 
     def observe(self) -> Observation:
         return evcc_observation(get_json(f"{self.api}/api/state"))
@@ -443,4 +434,128 @@ class Evcc:
         self.close()
 
 
-PEERS: dict[str, type[Evcc]] = {"evcc": Evcc}
+# jEEBus's Controllable System demo, built from the commit `jeebus.Dockerfile`
+# pins. Its keystore is committed with the project, so its SKI is fixed.
+JEEBUS_VERSION = "1.1.0"
+_JEEBUS_DOCKERFILE = Path(__file__).with_name("jeebus.Dockerfile")
+# Tagged by the recipe, so an edited Dockerfile never reuses an old build.
+JEEBUS_IMAGE = (
+    f"emstest-jeebus:{JEEBUS_VERSION}-"
+    f"{hashlib.sha256(_JEEBUS_DOCKERFILE.read_bytes()).hexdigest()[:12]}"
+)
+JEEBUS_SKI = "6aa14a9eb0053e431fad62f14489a486c06927de"
+_JEEBUS_SHIP = 4712
+_JEEBUS_EVENT = re.compile(
+    r"Event (?P<event>\w+) was fired resulting in State: (?P<state>\w+); "
+    r"Active LPC limit: (?P<value>[-0-9.Ee+]+) (?P<unit>\w+), active (?P<span>.+)$"
+)
+# Words the suite uses for what a peer's log says, never the log itself.
+_TLS_CAUSES = {"no cipher suites in common": "no cipher suite in common"}
+
+
+def jeebus_observation(log: str) -> Observation:
+    """Reduce jEEBus's log to an :class:`Observation`: its last LPC event.
+
+    The demo shows its state only in its log. Before its first event it shows
+    nothing, which is ``None``, not "unlimited".
+    """
+    limited = limit_kw = None
+    for line in log.splitlines():
+        if match := _JEEBUS_EVENT.search(line):
+            limited = match["state"] in ("LIMITED", "FAILSAFE")
+            value = float(match["value"])
+            limit_kw = value / 1000 if match["unit"] == "W" else None
+    return Observation(
+        at=datetime.now(UTC),
+        grid_kw=None,
+        pv_kw=None,
+        limited=limited,
+        limit_kw=limit_kw if limited else None,
+        offered_kw=None,
+    )
+
+
+def _build_jeebus() -> None:
+    """Build the jEEBus image once; later runs reuse it."""
+    import docker.errors
+    from testcontainers.core.image import DockerImage
+
+    client = _docker()
+    try:
+        client.images.get(JEEBUS_IMAGE)  # type: ignore[attr-defined]
+        return
+    except docker.errors.ImageNotFound:
+        pass
+    # The recipe fetches everything itself: the context is the Dockerfile alone.
+    with tempfile.TemporaryDirectory(prefix="emstest-jeebus-") as context:
+        shutil.copy(_JEEBUS_DOCKERFILE, Path(context, "Dockerfile"))
+        try:
+            DockerImage(path=context, tag=JEEBUS_IMAGE, clean_up=False).build()
+        except docker.errors.BuildError as e:
+            raise PeerFailed(f"jEEBus did not build from its pinned commit: {e}") from e
+
+
+class Jeebus:
+    """Fraunhofer ISE's jEEBus, its Controllable System for LPC and LPP.
+
+    Not a HEMS: it reads no household and offers no load, so the limit's effect
+    on a load is not observable, only the LPC state it reports.
+    """
+
+    name = "jEEBus"
+    version = JEEBUS_VERSION
+
+    def __init__(self, house: House, *, timeout: float = 600.0) -> None:
+        self.house = house
+        self._container = _Container(JEEBUS_IMAGE)
+        try:
+            _build_jeebus()
+            self.box = Steuerbox(trust=JEEBUS_SKI)
+            own = self.box.ski.replace(" ", "").replace(":", "").lower()
+            self._container.start({}, [_JEEBUS_SHIP], ["0.0.0.0", str(_JEEBUS_SHIP), own])
+            deadline = time.monotonic() + timeout
+            while "Key Management initialized" not in self.logs(200):
+                if time.monotonic() > deadline:
+                    raise PeerFailed(f"jEEBus did not start within {timeout:g} s\n\n{self.logs()}")
+                time.sleep(0.5)
+        except BaseException:
+            self.close()
+            raise
+
+    @property
+    def ship(self) -> str:
+        return f"127.0.0.1:{self._container.ports[_JEEBUS_SHIP]}"
+
+    def connect(self, timeout: float = 30.0) -> None:
+        """Open the box's SHIP session; a refused handshake names its cause."""
+        try:
+            self.box.connect(self.ship, timeout=timeout)
+        except NotConnected as e:
+            log = self.logs(400)
+            cause = next((ours for theirs, ours in _TLS_CAUSES.items() if theirs in log), None)
+            if cause is None:
+                raise
+            raise NotConnected(f"the TLS handshake fails: {cause}", e.evidence) from e
+
+    def observe(self) -> Observation:
+        return jeebus_observation(self.logs(2000))
+
+    def logs(self, lines: int = 40) -> str:
+        return self._container.logs(lines)
+
+    def bindings(self) -> dict[str, object]:
+        return self._container.bindings()
+
+    def close(self) -> None:
+        if getattr(self, "box", None) is not None:
+            self.box.close()
+        self._container.stop()
+
+    def __enter__(self) -> Jeebus:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+
+PEERS: dict[str, type[Evcc] | type[Jeebus]] = {"evcc": Evcc, "jeebus": Jeebus}

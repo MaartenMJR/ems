@@ -261,6 +261,9 @@ pub struct Planner {
     pub tariff: TariffSettings,
     /// Cadences and budgets.
     pub control: ControlSettings,
+    /// This box's key for staggering its starts within a cheap window: the
+    /// same on every re-plan, different from the neighbours'.
+    pub stagger_seed: u64,
     /// What a kilowatt-hour of battery throughput costs in wear, €/kWh.
     ///
     /// Not a property of the pack in the site model, because it is a property of
@@ -745,7 +748,7 @@ async fn attempt(
         shiftable: Vec::new(),
     };
     let budget = planner.control.solve_budget_s;
-    let objective = planner.control.preferences.objective();
+    let objective = planner.control.preferences.objective(planner.stagger_seed);
     let risk = planner.control.risk.model();
 
     // Off the runtime, with everything it needs **moved** in. HiGHS is a

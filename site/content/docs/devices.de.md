@@ -211,6 +211,8 @@ EEBUS ist das Protokoll, das deutsche Steuerboxen nach § 14a und viele Geräte 
 
 Bei Geräten wählt sich das Gateway in den SHIP-Endpunkt des Geräts ein (per Konvention Port 4712) und akzeptiert nur die in `ski` konfigurierte SKI. Öffne **Setup**, um den letzten Heartbeat der Steuerbox zu prüfen. Wie Grenzen, Heartbeats und der Failsafe zusammenwirken, beschreibt [der EEBUS-Zustandsautomat für die Leistungsbegrenzung](@/docs/grid-rules.de.md#the-eebus-limitation-machine).
 
+Das TLS des Gateways bietet die ECDHE-ECDSA-Suiten mit AES-GCM und ChaCha20-Poly1305 an. `TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256`, die Suite, die SHIP verpflichtend macht, bietet es nicht an, weil die verwendete TLS-Bibliothek keine CBC-Suite implementiert. Eine Box oder ein Gerät, das nur diese Suite anbietet, bekommt keine Sitzung: der TLS-Handshake scheitert mangels gemeinsamer Cipher-Suite. [Interoperabilität](@/docs/interop.de.md#jeebus-results) hält eine solche Gegenstelle fest.
+
 ## Einen industriellen OPC-UA-Zähler in Betrieb nehmen {#commission-an-industrial-opc-ua-meter}
 
 OPC UA ist das Client-Server-Protokoll der Industrieautomatisierung. Das Industrie-Gateway `cemsd` (gebaut mit `--features opcua`) liest ein kumuliertes Bezugsregister vom OPC-UA-Server einer Anlage über eine verschlüsselte Sitzung.

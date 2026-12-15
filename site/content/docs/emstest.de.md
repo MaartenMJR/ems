@@ -1,6 +1,6 @@
 +++
 title = "Testen mit emstest"
-description = "emstest testet jeden Energiemanager aus pytest: ein simulierter SunSpec-Haushalt über Modbus TCP und eine Steuerbox nach § 14a EnWG mit EEBUS-LPC-Grenzen."
+description = "emstest testet jeden Energiemanager aus pytest: ein simulierter SunSpec-Haushalt über Modbus TCP und eine Steuerbox nach § 14a EnWG mit EEBUS-LPC-Grenzen, mit § 9-Einspeisegrenzen in jedem Schritt geprüft."
 weight = 13
 
 [extra]
@@ -112,6 +112,30 @@ Die Failsafe-Werte folgen auf eine bestätigte Grenze (Implementation Guide
 `failsafe()` kehrt zurück, sobald beide Werte auf dem HEMS gelten, sofort, wenn
 das HEMS sie bereits hält.
 
+## Eine Einspeisegrenze testen {#test-a-feed-in-cap}
+
+Ein Dach unter einer Begrenzung nach § 9 EEG darf nur einen Teil seiner installierten Leistung einspeisen, und eine Wolkenkante oder ein Wasserkocher, der ausgeht, ist der Moment, in dem ein HEMS sie überschreitet. Kennt der Haushalt die Grenze, prüft er jeden Simulationsschritt dagegen, nicht nur die aufgezeichneten Sekunden:
+
+```python
+def test_the_cap_holds(make_house):
+    house = make_house(sun_kw=8, load_kw=0.5)
+    house.wait(60)                       # das HEMS übernehmen lassen
+    house.feed_in_cap_kw = 5.88          # 60 % von 9,8 kWp, ab jetzt
+    for sun, load in ((3, 0.5), (8, 0.5), (8, 2.5), (8, 0.3)):
+        house.sun_kw, house.load_kw = sun, load
+        house.wait(15)
+```
+
+Ein Test mit Grenze schlägt bei jedem Schritt darüber fehl: ein `with House(...)`-Block beim Verlassen, der Haushalt einer Fixture beim Abbau und `house.assert_feed_in_cap_held()` sofort. `house.breaches` listet jede Folge von Schritten über der Grenze mit ihrer höchsten Einspeisung. Mit `feed_in_cap_kw=` an `House` gilt sie ab dem ersten Schritt.
+
+```text
+HemsError: grid export went past the 4.00 kW feed-in cap in 23 step(s), 1 run(s); worst 6.50 kW
+
+  runs:
+    10:00:32–10:00:52 (20 s)  worst 6.50 kW at 10:00:37
+  readings: …
+```
+
 ## Die Steuerbox-API {#the-steuerbox-api}
 
 ```python
@@ -171,7 +195,7 @@ listet die Nennwerte des Haushalts und die Optionen der Box.
 
 `just emstest-ems` führt das Kit gegen `hemsd` aus. Die Suite prüft, dass hemsd
 jedes Gerät mit `hemsd device read` erkennt, die Einspeisebegrenzung nach § 9
-EEG für ein 2025 in Betrieb genommenes Dach über eine Obergrenze nach Modell 123 hält und die
+EEG für ein 2025 in Betrieb genommenes Dach über eine Obergrenze nach Modell 123 in jedem Schritt hält, auch über Wolkenkanten und Lastwechsel hinweg, und die
 Grenze und die Failsafe-Werte der Box bestätigt. Die Tests liegen in
 `tools/emstest/tests/test_against_ems.py`, das auch zeigt, wie du eine Box für
 den Haushalt konfigurierst. `just emstest` baut das Kit und führt seine eigene
@@ -179,9 +203,11 @@ Suite aus.
 
 ## Andere HEMS testen {#test-other-hems}
 
-`emstest interop evcc` führt denselben Haushalt und dieselbe Box gegen evcc aus
-einem gepinnten Container-Image aus. [Interoperabilität](@/docs/interop.de.md)
-zeigt die Ergebnisse und wie du sie reproduzierst.
+`emstest interop evcc` und `emstest interop jeebus` führen denselben Haushalt
+und dieselbe Box gegen evcc oder jEEBus aus, jeweils in einem Container, der am
+Ende des Laufs entfernt wird. Installiere dafür `emstest[peers]`.
+[Interoperabilität](@/docs/interop.de.md) zeigt die Ergebnisse und wie du sie
+reproduzierst.
 
 ## Was emstest nicht entscheidet {#what-emstest-does-not-decide}
 

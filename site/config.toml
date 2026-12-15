@@ -8,6 +8,8 @@ build_search_index = true
 [link_checker]
 # These URLs are served by the reader’s local demo processes.
 skip_prefixes = ["http://127.0.0.1:8081/", "http://127.0.0.1:8082/", "http://127.0.0.1:8083/"]
+# GitHub renders heading anchors in the browser, so the checker never finds them.
+skip_anchor_prefixes = ["https://github.com/"]
 
 [markdown]
 smart_punctuation = true
@@ -33,7 +35,7 @@ tagline    = "open-source energy manager (HEMS) for the German grid"
 
 # check-stats verifies the citation, test and domain-crate counts.
 stat_rules   = "466"
-stat_tests   = "1707"
+stat_tests   = "1714"
 stat_crates  = "10"
 stat_days    = "7"
 stat_horizon = "192"

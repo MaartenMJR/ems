@@ -7,6 +7,26 @@ break anything, and says so here.
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-15
+
+### Added
+
+- Homes on one dynamic tariff no longer all start in the same cheapest quarter hour: the planner adds a fixed per-home rank, keyed by the box's SHIP identity and weighted by `[control.preferences] stagger_eur_per_kwh` (default 1 ct/kWh, at most 10 ct), to the import price. Forty homes on one cheap window keep the street's peak below half of lockstep; the § 14a limit stays a constraint.
+- emstest judges a feed-in cap on every physics step: `House(feed_in_cap_kw=…)` or `house.feed_in_cap_kw = …`, `house.breaches`, `house.assert_feed_in_cap_held()`. A `with` block and a fixture's household fail on any step past it. The suite against hemsd holds the § 9 cap through cloud edges and load changes.
+- `emstest interop jeebus` and the `jeebus` fixture: jEEBus's Controllable System, built from v1.1.0 pinned by commit, as a second peer. Its row records that it gets no SHIP session: jEEBus offers only the CBC suite SHIP marks as mandatory, which the box's TLS does not implement. The device guide states the same limit for the gateway.
+
+### Changed
+
+- `agentplane` 0.65, `meterstore` 0.23, `flexibility` 0.9.
+- `Preferences::objective` takes the stagger key; hemsd refuses to start on a negative, non-finite or too large preference.
+- Peers run through testcontainers (`emstest[peers]`): ports on loopback only, the container removed when the run ends and by the reaper when a run is killed. Interop runs start with a `connection` step, and a peer without a session gets one row saying why. `just emstest-evcc` is now `just emstest-peer evcc`, and CI checks every peer.
+- `just test` and CI run the suite with cargo-nextest, each test in its own process, and the doctests with `cargo test --doc`; install `cargo-nextest`. Dev and test builds keep line tables only, so backtraces keep their line numbers and the target directory stays small.
+
+### Fixed
+
+- `Steuerbox.failsafe()` right after `connect()` no longer raises "call limit() or clear() first" while the box's own opening limit write is still on its way; the values follow that write.
+- `emstest interop --write` and `--check` exit 0 when the page records what the peer did, failures included, so CI checks a peer that fails a step.
+
 ## [0.19.0] — 2026-12-13
 
 ### Added
@@ -576,7 +596,8 @@ hardware.
 - `rmcp` 3.11 (RUSTSEC-2026-0457, -0461) and `ctutils` 0.4.8 (RUSTSEC-2026-0385).
 - Every override and S2 instruction is logged with the credential that made it.
 
-[Unreleased]: https://github.com/hupe1980/ems/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/hupe1980/ems/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/hupe1980/ems/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/hupe1980/ems/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/hupe1980/ems/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/hupe1980/ems/compare/v0.16.0...v0.17.0

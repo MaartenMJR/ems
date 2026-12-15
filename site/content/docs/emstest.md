@@ -1,6 +1,6 @@
 +++
 title = "Testing with emstest"
-description = "emstest tests any home energy manager from pytest: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox sending EEBUS LPC limits."
+description = "emstest tests any home energy manager from pytest: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox sending EEBUS LPC limits, with § 9 feed-in caps judged on every step."
 weight = 13
 
 [extra]
@@ -109,6 +109,36 @@ The failsafe values follow an acknowledged limit (implementation guide §2.11):
 without one, the box first writes the limit it holds. `failsafe()` returns once
 both values are in force on the HEMS, at once if the HEMS holds them already.
 
+## Test a feed-in cap
+
+A roof under a § 9 EEG cap may export only a share of its installed power, and
+a cloud edge or a kettle switching off is when a HEMS lets it slip. Give the
+household the cap and it judges every physics step against it, not only the
+recorded seconds:
+
+```python
+def test_the_cap_holds(make_house):
+    house = make_house(sun_kw=8, load_kw=0.5)
+    house.wait(60)                       # let the HEMS take over
+    house.feed_in_cap_kw = 5.88          # 60 % of 9.8 kWp, from now on
+    for sun, load in ((3, 0.5), (8, 0.5), (8, 2.5), (8, 0.3)):
+        house.sun_kw, house.load_kw = sun, load
+        house.wait(15)
+```
+
+A test with a cap fails on any step past it: a `with House(...)` block on exit,
+a fixture's household at teardown, and `house.assert_feed_in_cap_held()` at
+once. `house.breaches` lists each run of steps past the cap with its worst
+export. Pass `feed_in_cap_kw=` to `House` to judge from the first step.
+
+```text
+HemsError: grid export went past the 4.00 kW feed-in cap in 23 step(s), 1 run(s); worst 6.50 kW
+
+  runs:
+    10:00:32–10:00:52 (20 s)  worst 6.50 kW at 10:00:37
+  readings: …
+```
+
 ## The Steuerbox API
 
 ```python
@@ -167,16 +197,18 @@ the household's ratings and the box's options.
 
 `just emstest-ems` runs the kit against `hemsd`. The suite checks that hemsd
 recognises each device with `hemsd device read`, holds the § 9 EEG
-feed-in cap of a roof commissioned in 2025 through a model 123 ceiling, and acknowledges the box's limit and
+feed-in cap of a roof commissioned in 2025 through a model 123 ceiling on every
+step through cloud edges and load changes, and acknowledges the box's limit and
 failsafe values. The tests are in `tools/emstest/tests/test_against_ems.py`, which also shows how
 to configure a box for the household. `just emstest` builds the kit and runs
 its own suite.
 
 ## Test other HEMS
 
-`emstest interop evcc` runs the same household and box against evcc from a
-pinned container image. [Interoperability](@/docs/interop.md) shows the
-results and how to reproduce them.
+`emstest interop evcc` and `emstest interop jeebus` run the same household and
+box against evcc or jEEBus, each in a container that is removed when the run
+ends. Install `emstest[peers]` for them. [Interoperability](@/docs/interop.md)
+shows the results and how to reproduce them.
 
 ## What emstest does not decide
 

@@ -275,6 +275,39 @@ impl NativeHouse {
         reading(&self.lock().reading())
     }
 
+    /// The feed-in cap watched from now on, kW; `None` stops watching.
+    fn set_feed_in_cap(&self, kw: Option<f64>) -> PyResult<()> {
+        let cap = kw
+            .map(|kw| {
+                if kw.is_finite() && kw >= 0.0 {
+                    Ok(ems_core::prelude::Power::from_kw(kw))
+                } else {
+                    Err(PyValueError::new_err(format!(
+                        "a feed-in cap is a finite power ≥ 0 kW, not {kw}"
+                    )))
+                }
+            })
+            .transpose()?;
+        self.lock().set_feed_in_cap(cap);
+        Ok(())
+    }
+
+    #[getter]
+    fn feed_in_cap(&self) -> Option<f64> {
+        self.lock().feed_in_cap().map(ems_core::prelude::Power::kw)
+    }
+
+    /// `(steps, [(from, to, worst_w, worst_at)])`, times in Unix seconds.
+    fn breaches(&self) -> (u64, Vec<(f64, f64, f64, f64)>) {
+        let household = self.lock();
+        let runs = household
+            .breaches()
+            .iter()
+            .map(|b| (unix(b.from), unix(b.to), b.worst_w, unix(b.worst_at)))
+            .collect();
+        (household.breach_steps(), runs)
+    }
+
     /// Readings at or after `since` (Unix seconds), oldest first.
     #[pyo3(signature = (since = None))]
     fn history(&self, since: Option<f64>) -> Vec<ReadingTuple> {

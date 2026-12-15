@@ -93,7 +93,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - run: cargo test --workspace --all-features
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --all-features --profile ci
+      - run: cargo test --workspace --all-features --doc
 
   features:
     name: Feature permutations
@@ -338,13 +342,17 @@ jobs:
           cd tools/emstest
           EMSTEST_HEMSD="$GITHUB_WORKSPACE/target/debug/hemsd" pytest -q -rs tests/test_against_ems.py
 
-  # evcc in a container in front of the same household and box. The job fails
-  # when the interop page no longer says what evcc does.
+  # Each peer HEMS in a container in front of the same household and box. The
+  # job fails when the interop page no longer says what the peer does.
   interop:
-    name: Interop (evcc)
+    name: Interop (${{ matrix.peer }})
     needs: emstest
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        peer: [evcc, jeebus]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -356,12 +364,12 @@ jobs:
           maturin-version: v1.15.0
           command: build
           args: --locked --manifest-path tools/emstest/Cargo.toml --out dist
-      - run: pip install --no-deps dist/*.whl
+      - run: pip install "$(ls dist/*.whl)[peers]"
       - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
-      - name: evcc against the page
+      - name: ${{ matrix.peer }} against the page
         env:
           CI: "1"
-        run: just emstest-evcc check
+        run: just emstest-peer ${{ matrix.peer }} check
 
   doc:
     name: Documentation

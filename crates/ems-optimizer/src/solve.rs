@@ -1528,12 +1528,28 @@ fn connection_prices(problem: &Problem<'_>, k: usize) -> (f64, f64) {
         DEFAULT_IMPORT_EUR_PER_KWH,
         ems_tariff::SlotPrice::import_f64,
     ) + carbon_eur
-        + problem.objective.autarky_eur_per_kwh;
+        + problem.objective.autarky_eur_per_kwh
+        + stagger_eur(problem, k);
     let export_eur = price.map_or(
         DEFAULT_EXPORT_EUR_PER_KWH,
         ems_tariff::SlotPrice::export_f64,
     );
     (import_eur, export_eur)
+}
+
+/// This household's tie-break on importing in slot `k`, €/kWh: see
+/// [`crate::model::Objective::stagger_eur_per_kwh`].
+fn stagger_eur(problem: &Problem<'_>, k: usize) -> f64 {
+    let weight = problem.objective.stagger_eur_per_kwh;
+    // A weight that is not a positive number is no stagger, not a NaN in the
+    // objective.
+    if !weight.is_finite() || weight <= 0.0 {
+        return 0.0;
+    }
+    problem
+        .horizon
+        .get(k)
+        .map_or(0.0, |slot| weight * problem.objective.stagger_rank(slot))
 }
 
 /// What one future costs, in euros over the horizon.

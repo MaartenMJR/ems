@@ -31,7 +31,7 @@ systems_title = "Das passende Edge-System"
 fleet_label = "Oberflächen der Flotte"
 
 protocols_title = "Spricht die Protokolle des deutschen Markts"
-protocols_lead = "Die Geräteprofile lesen nur und stützen sich auf die Dokumente der Hersteller. EEBUS ist gegen simulierte Gegenstellen und evcc getestet, aber nicht zertifiziert."
+protocols_lead = "Die Geräteprofile lesen nur und stützen sich auf die Dokumente der Hersteller. EEBUS ist gegen simulierte Gegenstellen, evcc und jEEBus getestet, aber nicht zertifiziert."
 protocols_link = "Geräte und Treiber"
 protocols_test = "Jedes HEMS mit emstest testen"
 
@@ -134,7 +134,7 @@ a = "§ 14a EnWG erlaubt dem Netzbetreiber, den Netzbezug steuerbarer Verbrauchs
 
 [[extra.faq]]
 q = "Welche Wechselrichter und Geräte lassen sich anschließen?"
-a = "Das Haushalts-Gateway liest SunSpec-Wechselrichter und -Zähler über Modbus TCP oder RS-485, Hybridwechselrichter KOSTAL PLENTICORE und Sungrow SH über Geräteprofile sowie kabelgebundene M-Bus-Wärmezähler. Es verbindet sich mit EEBUS-Geräten und S2-Energiemanagern. Die Profile lesen nur und stützen sich auf die Dokumente der Hersteller. Der Industriedienst liest OPC-UA-Bezugsregister. Die Gebäude-Demo nutzt simulierte Anlagen. Die EEBUS-Interoperabilität ist gegen simulierte Gegenstellen und evcc getestet, aber nicht zertifiziert."
+a = "Das Haushalts-Gateway liest SunSpec-Wechselrichter und -Zähler über Modbus TCP oder RS-485, Hybridwechselrichter KOSTAL PLENTICORE und Sungrow SH über Geräteprofile sowie kabelgebundene M-Bus-Wärmezähler. Es verbindet sich mit EEBUS-Geräten und S2-Energiemanagern. Die Profile lesen nur und stützen sich auf die Dokumente der Hersteller. Der Industriedienst liest OPC-UA-Bezugsregister. Die Gebäude-Demo nutzt simulierte Anlagen. Die EEBUS-Interoperabilität ist gegen simulierte Gegenstellen, evcc und jEEBus getestet, aber nicht zertifiziert."
 
 [[extra.faq]]
 q = "Wie nutzt das Haushalts-Gateway eine Steuerbox?"
@@ -147,6 +147,14 @@ a = "Installiere emstest mit pip install emstest. Es simuliert einen Haushalt (P
 [[extra.faq]]
 q = "Funktioniert ems mit evcc?"
 a = "emstest startet evcc in einem Container vor seinem simulierten Haushalt und seiner Steuerbox. evcc 0.321.0 bestätigt eine § 14a-Grenze, bringt seinen Ladepunkt innerhalb eines Regelzyklus darunter, übernimmt die Failsafe-Werte und fällt auf sie zurück, wenn die Box verstummt. Die Seite zur Interoperabilität zeigt jeden Schritt."
+
+[[extra.faq]]
+q = "Welche TLS-Cipher-Suiten bietet die EEBUS-Verbindung des Gateways an?"
+a = "ECDHE-ECDSA mit AES-GCM oder ChaCha20-Poly1305. TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256, die Suite, die SHIP verpflichtend macht, bietet es nicht an, deshalb kann sich eine Steuerbox, die nur diese Suite anbietet, nicht verbinden. jEEBus 1.1.0 ist eine solche Gegenstelle."
+
+[[extra.faq]]
+q = "Laden alle Haushalte mit demselben dynamischen Tarif gleichzeitig?"
+a = "Nein. Jedes Gateway addiert zum Bezugspreis einen kleinen festen Rang je Viertelstunde, abgeleitet aus seiner eigenen Identität: standardmäßig 1 ct/kWh. So wählen Haushalte verschiedene Viertelstunden in einem günstigen Fenster, und die § 14a-Grenze wird nie gelockert."
 
 [[extra.faq]]
 q = "Arbeitet das Haushalts-Gateway auch offline?"

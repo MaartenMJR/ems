@@ -127,7 +127,8 @@ purity:
 
 # Run all workspace tests. Supply EMS_TEST_POSTGRES or a local container runtime.
 test:
-    cargo test --workspace --all-features
+    cargo nextest run --workspace --all-features
+    cargo test --workspace --all-features --doc
 
 # Start disposable development PostgreSQL on port 5432.
 db:
@@ -170,7 +171,7 @@ emstest:
     cd tools/emstest
     [ -d .venv ] || uv venv -q --python 3.11 .venv || uv venv -q .venv
     . .venv/bin/activate
-    uv pip install -q maturin pytest ruff
+    uv pip install -q maturin pytest ruff "testcontainers>=4.15,<5"
     maturin develop -q --uv
     cargo test -q --locked
     cargo clippy -q --locked --all-targets -- -D warnings
@@ -189,16 +190,17 @@ emstest-ems:
     . .venv/bin/activate
     EMSTEST_HEMSD="$PWD/../../target/debug/hemsd" pytest -q -rs tests/test_against_ems.py
 
-# evcc, pinned by digest, in a container against the simulated household and
-# Steuerbox. Rewrites its table on the interop page; `check` compares instead.
-# 🐍 emstest against evcc
-emstest-evcc mode="write":
+# A peer HEMS (evcc or jeebus) in a container against the simulated household
+# and Steuerbox; the container is removed afterwards. Rewrites its table on
+# the interop page; `check` compares instead.
+# 🐍 emstest against another HEMS
+emstest-peer peer mode="write":
     #!/usr/bin/env bash
     set -euo pipefail
     [ -n "${CI:-}" ] || just emstest
     cd tools/emstest
     [ -z "${CI:-}" ] && . .venv/bin/activate
-    python -m emstest interop evcc --{{ mode }} ../../site/content/docs/interop.md ../../site/content/docs/interop.de.md
+    python -m emstest interop {{ peer }} --{{ mode }} ../../site/content/docs/interop.md ../../site/content/docs/interop.de.md
 
 # Validate the household configuration before connecting to devices.
 check-box config="services/hemsd/hemsd.example.toml":

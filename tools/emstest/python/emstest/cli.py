@@ -243,6 +243,10 @@ def _interop(args: argparse.Namespace) -> int:
             stale = True
     if stale:
         return 1
+    # A page records what the peer does, failures included: once it is written
+    # or matches, the run has done its job.
+    if args.write or args.check:
+        return 0
     return 0 if record.passed else 1
 
 
@@ -313,11 +317,12 @@ def parser() -> argparse.ArgumentParser:
 
     interop = commands.add_parser(
         "interop",
-        help="put a peer HEMS from its pinned image through the five LPC steps",
+        help="put a peer HEMS from its pinned image through the six LPC steps",
         description="Start a peer HEMS in a container on a household and a Steuerbox, run "
-        "limit, acknowledgement, expiry, failsafe values and silence, and print the record.",
+        "connection, limit, acknowledgement, expiry, failsafe values and silence, "
+        "and print the record.",
     )
-    interop.add_argument("peer", choices=["evcc"], help="the HEMS to run")
+    interop.add_argument("peer", choices=["evcc", "jeebus"], help="the peer to run")
     out = interop.add_mutually_exclusive_group()
     out.add_argument(
         "--write", type=Path, nargs="+", metavar="PAGE", help="put the record into these pages"

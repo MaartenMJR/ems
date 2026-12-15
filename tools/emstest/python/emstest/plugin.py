@@ -8,9 +8,10 @@ Fixtures:
 - ``steuerbox``: a :class:`~emstest.Steuerbox` connected to the HEMS named by
   ``--emstest-hems``; the test is skipped, with the reason, without one.
 - ``make_steuerbox``: a factory for boxes; all are closed after the test.
-- ``evcc``: evcc from its pinned image, reading a household and connected to
-  its own box (``evcc.box``); skipped unless ``EMSTEST_PEERS`` names ``evcc``
-  and a container runtime is running.
+- ``evcc``, ``jeebus``: a peer from its pinned image (evcc) or commit
+  (jEEBus), with its own box (``peer.box``, connected by ``peer.connect()``);
+  skipped unless ``EMSTEST_PEERS`` names it and a container engine is running.
+  testcontainers removes the container even when the run is killed.
 
 Point a HEMS at the household once with ``--emstest-port 1502`` (every
 household then listens there) and trust the box's SKI, which the report
@@ -99,6 +100,10 @@ def make_house(request: pytest.FixtureRequest) -> Iterator[Callable[..., House]]
     yield make
     for house in made:
         house.close()
+    # A household with a feed-in cap fails its test on any step past it, as
+    # a `with House(...)` block does.
+    for house in made:
+        house.assert_feed_in_cap_held()
 
 
 @pytest.fixture
@@ -139,24 +144,40 @@ def steuerbox(
     return make_steuerbox().connect(hems)
 
 
-@pytest.fixture
-def evcc() -> Iterator[Any]:
-    """evcc from its pinned image on a household of its own, ``evcc.box`` connected."""
+def _peer(name: str) -> Iterator[Any]:
     import os
 
     from .errors import PeerUnavailable
-    from .peers import Evcc, container_house
+    from .peers import PEERS, container_house
 
-    if "evcc" not in os.environ.get("EMSTEST_PEERS", "").split(","):
-        pytest.skip("set EMSTEST_PEERS=evcc to run evcc from its container image")
+    if name not in os.environ.get("EMSTEST_PEERS", "").split(","):
+        pytest.skip(f"set EMSTEST_PEERS={name} to run {name} from its container image")
     try:
         house = container_house(sun_kw=3, load_kw=1)
     except PeerUnavailable as error:
         pytest.skip(str(error))
     with house:
         try:
-            peer = Evcc(house)
+            peer = PEERS[name](house)
         except PeerUnavailable as error:
             pytest.skip(str(error))
         with peer:
             yield peer
+
+
+@pytest.fixture
+def evcc() -> Iterator[Any]:
+    """evcc from its pinned image on a household of its own.
+
+    ``evcc.connect()`` opens the box's session.
+    """
+    yield from _peer("evcc")
+
+
+@pytest.fixture
+def jeebus() -> Iterator[Any]:
+    """jEEBus's Controllable System, built from its pinned commit.
+
+    ``jeebus.connect()`` opens the box's session.
+    """
+    yield from _peer("jeebus")

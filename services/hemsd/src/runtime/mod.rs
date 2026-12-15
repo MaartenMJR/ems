@@ -116,6 +116,12 @@ pub enum StartError {
          such as 0.19"
     )]
     Levies(&'static str),
+    /// A weight in `[control.preferences]` is not a price.
+    #[error(
+        "`[control.preferences] {0}` is not a price: a finite number of 0 or more, and \
+         `stagger_eur_per_kwh` at most 0.10"
+    )]
+    Preferences(&'static str),
     /// The building the planner would be given is not one it can integrate.
     ///
     /// A refusal, and the only one here that is about physics rather than
@@ -288,7 +294,7 @@ pub fn assemble(
         ));
     }
     check_modul3(settings, now)?;
-    check_levies(settings, now)?;
+    check_prices(settings, now)?;
     check_the_physics(&settings.site, &config, &household)?;
     // The Berlin calendar date, through the same helper `classify_at` uses.
     // `[A1 3.1.b]`'s cutoff is 31.12.2023 and `[A1 10.1]`'s is 31.12.2028, and
@@ -345,9 +351,12 @@ fn check_cadences(drivers: &[DriverSettings]) -> Result<(), StartError> {
     Ok(())
 }
 
-fn check_levies(settings: &Settings, now: time::OffsetDateTime) -> Result<(), StartError> {
+fn check_prices(settings: &Settings, now: time::OffsetDateTime) -> Result<(), StartError> {
     if let Some(field) = settings.tariff.levies.refused() {
         return Err(StartError::Levies(field));
+    }
+    if let Some(field) = settings.control.preferences.refused() {
+        return Err(StartError::Preferences(field));
     }
     if let Some(published) = crate::home::stale_levies_year(now) {
         tracing::warn!(
@@ -1475,6 +1484,22 @@ type PlannerHandles = (
     Arc<Mutex<planner::Learned>>,
 );
 
+/// The planner's stagger key: the SHIP SKI where the box has one, which is
+/// unique to the box and survives restarts with a store; otherwise a fresh key
+/// for this run, which is unique too and only forgets its choice on restart.
+fn stagger_seed(ski: Option<&str>) -> u64 {
+    if let Some(ski) = ski {
+        // FNV-1a: stable across builds and platforms, which `DefaultHasher`
+        // does not promise.
+        return ski.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+    }
+    let mut bytes = [0_u8; 8];
+    getrandom::fill(&mut bytes).expect("the operating system's entropy");
+    u64::from_le_bytes(bytes)
+}
+
 async fn start_planner(
     settings: &Settings,
     running: &Running,
@@ -1566,6 +1591,7 @@ async fn start_planner(
             facade_azimuth_deg: settings.site.building.facade_azimuth_deg,
             tariff: settings.tariff.clone(),
             control: settings.control.clone(),
+            stagger_seed: stagger_seed(running.ski.as_deref()),
             wear_eur_per_kwh: settings.site.battery_wear_eur_per_kwh,
             // The one charge point that can say whether a car is on it. A
             // second would be two departure times for one household, and a
@@ -1608,6 +1634,34 @@ mod tests {
     use crate::config::{Modul, Modul3Settings, Settings};
 
     const NOW: time::OffsetDateTime = time::macros::datetime!(2026-06-15 10:00:00 UTC);
+
+    #[test]
+    fn a_box_keeps_its_stagger_key_across_starts_and_neighbours_differ() {
+        let ski = "1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c5";
+        assert_eq!(stagger_seed(Some(ski)), stagger_seed(Some(ski)));
+        assert_ne!(
+            stagger_seed(Some(ski)),
+            stagger_seed(Some("1a2b3c4d5e6f708192a3b4c5d6e7f80912a3b4c6"))
+        );
+        // Pinned: a key that changed between builds would move every box's
+        // quarter hours on an update.
+        assert_eq!(stagger_seed(Some("")), 0xcbf2_9ce4_8422_2325);
+        assert_ne!(
+            stagger_seed(None),
+            stagger_seed(None),
+            "without a SKI, fresh per start"
+        );
+    }
+
+    #[test]
+    fn a_preference_that_is_not_a_price_stops_the_start() {
+        let mut settings = Settings::default();
+        settings.control.preferences.stagger_eur_per_kwh = f64::NAN;
+        assert!(matches!(
+            check_prices(&settings, NOW),
+            Err(StartError::Preferences("stagger_eur_per_kwh"))
+        ));
+    }
 
     /// A calendar an installer would transcribe correctly: a three-hour
     /// Hochtarif, a Niedertarif that wraps past midnight, and two billed

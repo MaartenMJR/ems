@@ -73,7 +73,7 @@ Setup and `doctor` show the time since the last accepted Steuerbox heartbeat. Fo
 
 ## Run the checks
 
-Install `just`, `cargo-deny` and a container runtime, then run `just ci`. It checks formatting, Clippy, domain-crate purity, tests, workspace contracts, packaging, dependencies and rustdoc. The database tests share a local PostgreSQL container; set `EMS_TEST_POSTGRES` to use an existing test server instead.
+Install `just`, `cargo-deny`, `cargo-nextest` and a container runtime, then run `just ci`. It checks formatting, Clippy, domain-crate purity, tests, workspace contracts, packaging, dependencies and rustdoc. The database tests share a local PostgreSQL container; set `EMS_TEST_POSTGRES` to use an existing test server instead.
 
 For the browser regression run, start the three edge demos on their default ports, then run `node xtask/media.mjs release-preview` with Node 24 and Chrome installed. On Linux, set `CHROME` to the browser executable.
 
