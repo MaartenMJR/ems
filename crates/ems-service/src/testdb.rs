@@ -9,26 +9,19 @@
 //! answer differently, and every one is in this workspace's schema. A service
 //! checked on a different engine is a service whose SQL is checked by nothing.
 //!
-//! # One server, a database per test
+//! # One server, a database per test, gone after the run
 //!
-//! One container for the whole workspace, started by the first test that asks
-//! and torn down by `just db-stop`. Each fixture then does its own
-//! `CREATE DATABASE`, because tests sharing one would break each other in an
-//! order that depends on the scheduler.
+//! One container for the whole run, started by the first test that asks. Each
+//! fixture then does its own `CREATE DATABASE`, because tests sharing one would
+//! break each other in an order that depends on the scheduler. A database name
+//! carries the **process id** as well as a counter, because nextest runs every
+//! test in its own process against the same server.
 //!
-//! `cargo test` runs test binaries in parallel, so a database name carries the
-//! **process id** as well as a counter, and a stale one from a crashed run is
-//! dropped rather than collided with.
-//!
-//! # Why the container is managed by hand
-//!
-//! `docker run --rm`, by name, on a fixed port, and this module checks the
-//! container is *usable* before handing it out. Two traps it exists to avoid:
-//! a handle held in a `static` is never dropped, so a library that stops its
-//! container on `Drop` leaks one per test binary per run; and attaching to a
-//! container *by name* attaches to whatever bears it, including one Docker has
-//! left in the `dead` state, which publishes no ports. `--rm` means a stopped
-//! container is gone rather than left to be attached to.
+//! Nothing outlives the run. Every test process holds a connection to a Ryuk
+//! reaper, testcontainers' own, which removes the labelled server ten seconds
+//! after the last process has gone, a killed run included. A `static` handle
+//! that stopped the container on `Drop` would never stop it: statics are not
+//! dropped.
 //!
 //! # The escape hatch, and why it is not a skip
 //!
@@ -36,7 +29,10 @@
 //! CI runs it. There is deliberately no way to *skip*: a test that passes when
 //! it could not reach a database reports green for a query nobody ran.
 
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpStream;
 use std::process::Command;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -56,11 +52,20 @@ static SERVER: OnceCell<Result<String, String>> = OnceCell::const_new();
 /// [`fresh_name`].
 static NEXT: AtomicU32 = AtomicU32::new(1);
 
-/// The one container the whole workspace shares, across binaries and runs.
-///
-/// Named so it can be found again — and so `just db-stop` can remove it, which
-/// is the teardown.
+/// The one container a run shares across its test processes.
 const CONTAINER: &str = "hems-test-postgres";
+
+/// The label the reaper removes by.
+const LABEL: &str = "org.ems.testdb=hems-test-postgres";
+
+/// The reaper, and the image testcontainers itself runs (emstest's peers too).
+const REAPER: &str = "hems-test-ryuk";
+const REAPER_IMAGE: &str = "testcontainers/ryuk:0.8.1";
+const REAPER_PORT: u16 = 55_433;
+
+/// This process's connection to the reaper: held until the process exits,
+/// which is what closes it.
+static REAPER_LINK: OnceLock<TcpStream> = OnceLock::new();
 
 /// The port it publishes on the host.
 ///
@@ -217,156 +222,167 @@ async fn server() -> Result<String, String> {
     }
 
     let base = format!("postgres://postgres:postgres@127.0.0.1:{PORT}");
+    hold_reaper()?;
     ensure_container()?;
     wait_until_ready(&base).await?;
     Ok(base)
 }
 
-/// Start the shared container, or leave the one that is already there.
+/// Connect this process to the reaper, starting it when there is none.
 ///
-/// Several test binaries reach this at once, so the losers of the `docker run`
-/// race find the name taken and fall through to the readiness wait — which is
-/// the correct outcome and not an error.
-fn ensure_container() -> Result<(), String> {
-    // `.State.Status` rather than `.State.Running`, because the two disagree in
-    // exactly the case this check exists for: a container Docker has left in the
-    // `dead` state reports a status of `dead`, publishes no ports, and attaching
-    // to it is how the suite used to fail with `PortNotExposed`.
-    match Command::new("docker")
-        .args(["inspect", "-f", "{{.State.Status}}", CONTAINER])
-        .output()
-    {
-        Ok(out) if is_running(&out.stdout) => return Ok(()),
-        // Exited or `dead` is removed and replaced. **Absent is left alone**:
-        // another test process may create the container between this inspect
-        // and a `docker rm -f`, which would then remove a server in the middle
-        // of its start — the first run on a machine without the image, when
-        // every process waits on the same pull, lost twenty tests that way.
-        Ok(out) if is_stale(&out.stdout) => {
-            let _ = Command::new("docker")
-                .args(["rm", "-f", CONTAINER])
-                .output();
-        }
-        Ok(_) => {}
-        Err(e) => {
-            return Err(format!(
-                "`docker` could not be run ({e}). The fleet daemons deploy on \
-                 PostgreSQL and their queries are tested against it, so this \
-                 suite needs either a container runtime (Docker, Podman or \
-                 Colima) on the PATH, or EMS_TEST_POSTGRES pointing at a server \
-                 it may create databases on"
-            ));
-        }
+/// Connected **before** the server is looked at: the reaper removes nothing
+/// while any process holds a connection, so a server found running stays.
+fn hold_reaper() -> Result<(), String> {
+    if REAPER_LINK.get().is_some() {
+        return Ok(());
     }
-
-    let started = Command::new("docker")
-        .args([
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut last = String::new();
+    while Instant::now() < deadline {
+        match link_to_reaper() {
+            Ok(link) => {
+                let _ = REAPER_LINK.set(link);
+                return Ok(());
+            }
+            Err(why) => last = why,
+        }
+        // Absent, or exiting after its last prune: start one. A name already
+        // taken is another process doing the same.
+        let socket = std::env::var("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE")
+            .unwrap_or_else(|_| "/var/run/docker.sock".to_owned());
+        let started = docker(&[
             "run",
             "--rm",
             "-d",
             "--name",
-            CONTAINER,
-            // **Docker gives a container 64 MB of `/dev/shm`, and PostgreSQL
-            // puts its parallel workers' shared memory there.** The default is
-            // enough for a fresh server and runs out on one that has been up for
-            // a day accumulating a database per fixture: the failure is
-            // `SqlState(53100)`, "could not resize shared memory segment … No
-            // space left on device", on a host with hundreds of gigabytes free —
-            // so it reads as a full disk and is not one, and it lands on
-            // whichever test happened to plan a parallel scan.
-            "--shm-size",
-            SHM_SIZE,
+            REAPER,
+            "-v",
+            &format!("{socket}:/var/run/docker.sock"),
+            "-e",
+            "RYUK_RECONNECTION_TIMEOUT=10s",
             "-p",
-            &format!("{PORT}:5432"),
-            "-e",
-            "POSTGRES_USER=postgres",
-            "-e",
-            "POSTGRES_PASSWORD=postgres",
-            IMAGE,
-        ])
-        .output()
-        .expect("docker is on the PATH");
-    if !started.status.success() {
-        let stderr = String::from_utf8_lossy(&started.stderr);
-        // Another test binary won the race. That is the normal case rather than
-        // a failure: the wait below is what both sides do next.
-        // **"Already in use" is two different things**, and telling them apart
-        // is the whole of what this branch is for. Either another test binary
-        // won the race — the normal case, and the readiness wait is what both
-        // sides do next — or the name is held by a container that could not be
-        // removed. The second happens when Docker's own metadata store has gone
-        // read-only (a full VM disk), which leaves a `dead` container that
-        // `docker rm -f` refuses to delete and that nothing can connect to. Both
-        // arrive here with the same message, so the status is what separates
-        // them.
-        if stderr.contains("already in use") && !starts_within(Duration::from_secs(30)) {
-            return Err(format!(
-                "the name `{CONTAINER}` is held by a container that is not \
-                 running and could not be removed. Docker itself is wedged — \
-                 most often a full VM disk, which turns its metadata store \
-                 read-only. Free it (`docker system prune`, or reset the \
-                 runtime), or set EMS_TEST_POSTGRES to a server this suite may \
-                 create databases on.\ndocker said: {}",
-                stderr.trim()
-            ));
+            &format!("127.0.0.1:{REAPER_PORT}:8080"),
+            REAPER_IMAGE,
+        ])?;
+        if !started.status.success() && !taken(&started.stderr) {
+            return Err(cannot_start("the reaper", &started.stderr));
         }
-        if !stderr.contains("already in use") {
-            // Carried through rather than swallowed. What the runtime actually
-            // said — "no space left on device", "read-only file system", "Cannot
-            // connect to the Docker daemon" — is the whole diagnosis, and a
-            // suite that reported only "did not accept a connection" would send
-            // somebody looking at the database.
-            return Err(format!(
-                "the test PostgreSQL could not be started: {}\nEither free the \
-                 container runtime, or set EMS_TEST_POSTGRES to a server this \
-                 suite may create databases on. `just db-stop` removes a stale \
-                 container.",
-                stderr.trim()
-            ));
-        }
+        std::thread::sleep(Duration::from_millis(250));
     }
-    Ok(())
+    Err(format!(
+        "no reaper answered on port {REAPER_PORT}: {last}\n`just db-stop` \
+         removes a stale one, or set EMS_TEST_POSTGRES to a server this suite \
+         may create databases on."
+    ))
 }
 
-/// Whether the shared container is up, or comes up within `grace`: the one
-/// another process just created may still be between `created` and `running`.
-fn starts_within(grace: Duration) -> bool {
-    let deadline = Instant::now() + grace;
+/// One connection, registered for the server's label and acknowledged.
+fn link_to_reaper() -> Result<TcpStream, String> {
+    let mut link = TcpStream::connect(("127.0.0.1", REAPER_PORT)).map_err(|e| e.to_string())?;
+    link.set_read_timeout(Some(Duration::from_secs(5)))
+        .map_err(|e| e.to_string())?;
+    link.write_all(format!("label={LABEL}\n").as_bytes())
+        .map_err(|e| e.to_string())?;
+    let mut ack = String::new();
+    BufReader::new(&link)
+        .read_line(&mut ack)
+        .map_err(|e| e.to_string())?;
+    if ack.trim() != "ACK" {
+        return Err(format!("the reaper said {ack:?}"));
+    }
+    Ok(link)
+}
+
+/// Start the shared server, or use the one that is already there.
+///
+/// Several test processes reach this at once, and a server may be on its way
+/// in or out, so this loops on what Docker says: running is done, stopped or
+/// `dead` is removed, absent is started, and a name another process just took
+/// is waited for.
+fn ensure_container() -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(60);
     loop {
-        if container_is_running() {
-            return true;
+        let status = docker(&["inspect", "-f", "{{.State.Status}}", CONTAINER])?;
+        let status = String::from_utf8_lossy(&status.stdout).trim().to_owned();
+        match status.as_str() {
+            "running" => return Ok(()),
+            // Another process's start, still on its way.
+            "created" | "restarting" | "removing" => {}
+            // A `dead` container publishes no ports and attaching to it is
+            // how the suite once failed with `PortNotExposed`.
+            "exited" | "dead" => {
+                let _ = docker(&["rm", "-f", CONTAINER]);
+            }
+            _ => {
+                let started = docker(&[
+                    "run",
+                    "--rm",
+                    "-d",
+                    "--name",
+                    CONTAINER,
+                    "--label",
+                    LABEL,
+                    // Docker's 64 MB of `/dev/shm` runs out under PostgreSQL's
+                    // parallel workers as `SqlState(53100)`, "No space left on
+                    // device", on a host with plenty: it is not the disk.
+                    "--shm-size",
+                    SHM_SIZE,
+                    "-p",
+                    &format!("127.0.0.1:{PORT}:5432"),
+                    "-e",
+                    "POSTGRES_USER=postgres",
+                    "-e",
+                    "POSTGRES_PASSWORD=postgres",
+                    IMAGE,
+                ])?;
+                if started.status.success() {
+                    return Ok(());
+                }
+                if !taken(&started.stderr) {
+                    return Err(cannot_start("the test PostgreSQL", &started.stderr));
+                }
+            }
         }
         if Instant::now() >= deadline {
-            return false;
+            // A name held by a container that never runs and cannot be
+            // removed: Docker's metadata store has gone read-only, most often
+            // on a full VM disk.
+            return Err(format!(
+                "`{CONTAINER}` stayed `{status}` for a minute. Docker itself is \
+                 wedged, most often by a full VM disk: free it (`docker system \
+                 prune`, or reset the runtime), or set EMS_TEST_POSTGRES to a \
+                 server this suite may create databases on."
+            ));
         }
         std::thread::sleep(Duration::from_millis(250));
     }
 }
 
-/// An exited or `dead` container: one to remove, never one to wait for.
-fn is_stale(stdout: &[u8]) -> bool {
-    matches!(String::from_utf8_lossy(stdout).trim(), "exited" | "dead")
+/// `docker` with these arguments, or why it could not be run at all.
+fn docker(args: &[&str]) -> Result<std::process::Output, String> {
+    Command::new("docker").args(args).output().map_err(|e| {
+        format!(
+            "`docker` could not be run ({e}). The fleet daemons deploy on \
+             PostgreSQL and their queries are tested against it, so this suite \
+             needs either a container runtime (Docker, Podman or Colima) on the \
+             PATH, or EMS_TEST_POSTGRES pointing at a server it may create \
+             databases on"
+        )
+    })
 }
 
-/// Whether the shared container is up right now.
-fn container_is_running() -> bool {
-    Command::new("docker")
-        .args(["inspect", "-f", "{{.State.Status}}", CONTAINER])
-        .output()
-        .is_ok_and(|out| is_running(&out.stdout))
+/// Another process took the name first.
+fn taken(stderr: &[u8]) -> bool {
+    String::from_utf8_lossy(stderr).contains("already in use")
 }
 
-/// `docker inspect` said `running`.
-///
-/// The status rather than `.State.Running`, because the two disagree in exactly
-/// the case this exists for: a `dead` container reports `Running=false` and a
-/// status of `dead`, and a *stopped* one is already gone under `--rm`.
-/// Running, or being started by another test process: nextest runs every test
-/// in its own, and removing a container still `created` would kill its start.
-fn is_running(stdout: &[u8]) -> bool {
-    matches!(
-        String::from_utf8_lossy(stdout).trim(),
-        "running" | "created" | "restarting"
+/// What the runtime said, carried through: "no space left on device" or
+/// "Cannot connect to the Docker daemon" is the whole diagnosis.
+fn cannot_start(what: &str, stderr: &[u8]) -> String {
+    format!(
+        "{what} could not be started: {}\nEither free the container runtime, or \
+         set EMS_TEST_POSTGRES to a server this suite may create databases on.",
+        String::from_utf8_lossy(stderr).trim()
     )
 }
 

@@ -145,7 +145,7 @@ db:
 # Remove the development and test database containers.
 db-stop:
     -docker rm -f hems-postgres
-    -docker rm -f hems-test-postgres
+    -docker rm -f hems-test-postgres hems-test-ryuk
 
 # 🧪 One crate's tests
 test-crate crate:

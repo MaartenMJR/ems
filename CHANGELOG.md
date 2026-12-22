@@ -5,6 +5,12 @@ All notable changes to ems. The format follows
 [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
 break anything, and says so here.
 
+## [Unreleased]
+
+### Fixed
+
+- The database tests no longer leave a PostgreSQL container running: each test process holds a connection to a Ryuk reaper, which removes the server ten seconds after the last test, a killed run included. The server listens on loopback only.
+
 ## [0.21.0] — 2026-12-22
 
 ### Added
