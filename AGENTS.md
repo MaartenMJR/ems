@@ -41,6 +41,7 @@ just ci          # fmt, lint, purity, tests, guards, publishable, deny, doc
 just test        # the whole suite (needs EMS_TEST_POSTGRES or a container runtime)
 just purity      # no clock, I/O or unsafe in the domain crates
 just guards      # contracts, manifests, citations, events, API
+just gallery     # axe over every page, light, dark and more contrast; screenshots
 cargo xtask check-api --write                     # after changing a route or an event payload
 python3 tools/conformance/contracts.py --write    # then regenerate schemas/events
 ```

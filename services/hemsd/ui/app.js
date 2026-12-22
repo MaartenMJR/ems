@@ -59,6 +59,7 @@ const T = {
     trusted: "Gekoppelt", noPeer: "Noch keine Steuerbox gekoppelt.", handover: "Übergabeblatt drucken", signout: "Abmelden", language: "Sprache",
     approved: "Gekoppelt. Die Box folgt ab jetzt dieser Steuerbox.", refused: "Abgelehnt.",
     levyReserved: "Im Preis für {y} steckt der Netznutzungsaufschlag mit {n} ct/kWh netto. Die Netzbetreiber haben ihn unter Vorbehalt veröffentlicht, er kann sich noch ändern.",
+    taxReserved: "Im Preis für {y} steckt die Stromsteuer mit {n} ct/kWh netto. Das Gesetz ist beschlossen, aber noch nicht verkündet; sie kann sich noch ändern.",
     leviesYear: "Die Umlagen für dieses Jahr sind noch nicht veröffentlicht — gerechnet wird mit denen von {y}.",
     transferMeter: "Die aktuelle Messung am Netzanschluss fehlt.", transferActuator: "Die Steuerfähigkeit aller Geräte muss vor der Übergabe nachgewiesen sein.",
     authorizeTransfer: "Übergabe freigeben", revokeTransfer: "Freigabe zurücknehmen", transferHelp: "Bis zur Übergabe durch den Installateur steuert {who}. Die Freigabe gilt eine Stunde.", transferConfirm: "Den Installateur für eine Stunde zur Übergabe an diese Box berechtigen?",
@@ -179,6 +180,7 @@ const T = {
     trusted: "Paired", noPeer: "No control box paired yet.", handover: "Print the handover sheet", signout: "Sign out", language: "Language",
     approved: "Paired. The box follows this control box from now on.", refused: "Refused.",
     levyReserved: "Prices in {y} include the network-use surcharge at {n} ct/kWh net. The grid operators published it under reservation, so it may still change.",
+    taxReserved: "Prices in {y} include the electricity tax at {n} ct/kWh net. The law is passed but not yet promulgated, so it may still change.",
     leviesYear: "This year's levies are not published yet — the box is pricing on those of {y}.",
     transferMeter: "Waiting for a current reading from the connection meter.", transferActuator: "The gateway cannot verify control of every actuator on this site.",
     authorizeTransfer: "Authorize handover", revokeTransfer: "Revoke authorization", transferHelp: "{who} remains in control until the installer completes the transfer. Authorization lasts one hour.", transferConfirm: "Authorize your installer to transfer control to this gateway within one hour?",
@@ -456,7 +458,7 @@ function viewGlance(h) {
   const g = h.grid_kw, r = h.reduction, d = h.devices.find((x) => x.kind === "car");
   // A still image burns into a display that shows it for a year; drift a few pixels a minute.
   const m = h.at ? new Date(h.at).getUTCMinutes() : 0;
-  return `<a class="face" href="#now" title="${t("tab.now")}" style="transform:translate(${(m % 7) - 3}px,${(m % 5) - 2}px)">
+  return `<h1 class="sr-only">${t("glance")}</h1><a class="face" href="#now" title="${t("tab.now")}" style="transform:translate(${(m % 7) - 3}px,${(m % 5) - 2}px)">
   <div class="gtop"><span class="num">${h.at ? hhmm(h.at) : ""}</span>${reductionChip(r)}</div>
   <div class="mid"><div class="figure num">${g == null ? "–" : num(Math.abs(g))}<small>kW</small></div>
   <div class="cap">${g == null ? t("sNoData") : t(g < -0.05 ? "toGrid" : "fromGrid")}${h.price_ct != null ? ` · <b>${num(h.price_ct, 0)} ct</b> ${t("perKwh")}` : ""}</div>
@@ -670,7 +672,7 @@ function viewDay(h) {
   ${chosen ? `<p style="margin:10px 0 0"><button class="link" id="latest" type="button">${t("latestDay")}</button></p>` : ""}`;
   const coverage = day?.forecast;
   const comparison = coverage ? `<p class="cap">${t("forecastCoverage")} · ${t("forecastBands", {pv: num(coverage.pv_pct, 0), load: num(coverage.load_pct, 0)})}</p>` : "";
-  return `${bon}${watched}${comparison}${forecastLearning()}${h.levies_year ? `<p class="cap" style="margin:10px 16px 0;color:var(--warn)">${t("leviesYear", { y: h.levies_year })}</p>` : ""}${h.levy_reserved ? `<p class="cap" style="margin:10px 16px 0">${t("levyReserved", { y: h.levy_reserved.year, n: num(Number(h.levy_reserved.ct_per_kwh), 3) })}</p>` : ""}${month()}
+  return `${bon}${watched}${comparison}${forecastLearning()}${h.levies_year ? `<p class="cap" style="margin:10px 16px 0;color:var(--warn)">${t("leviesYear", { y: h.levies_year })}</p>` : ""}${h.levy_reserved ? `<p class="cap" style="margin:10px 16px 0">${t(h.levy_reserved.levy === "stromsteuer" ? "taxReserved" : "levyReserved", { y: h.levy_reserved.year, n: num(Number(h.levy_reserved.ct_per_kwh), 3) })}</p>` : ""}${month()}
   ${h.thermal_trial ? `<a class="link" href="/thermal-trial" hreflang="en">${lang === "de" ? "Wintertest: Wärme und Warmwasser (Englisch)" : "Winter trial: room comfort and hot water"} ›</a>` : ""}
   ${h.demo ? "" : `<details id="gridHistory"><summary>${t("gridHistory")}</summary><div class="history-body"></div></details>`}
   <details><summary>${t("method")}</summary><p>${t(h.demo ? "methodText" : "measuredMethod")}</p></details>
@@ -1388,7 +1390,8 @@ function requestedView() {
 function enterView(moveFocus = false) {
   if (view === "signin") return;
   view = requestedView();
-  if (view === "setup") { loadPairing(); loadPush(); loadTrust(); loadHooks(); }
+  // The demo has no box behind it: no push service, no trust record, no webhooks.
+  if (view === "setup") { loadPairing(); if (!home?.demo) { loadPush(); loadTrust(); loadHooks(); } }
   else { hookSecret = null; }
   if (view === "handover") loadSheet();
   if (view === "day" || view === "plan") loadDays();

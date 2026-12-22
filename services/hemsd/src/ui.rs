@@ -24,6 +24,22 @@ pub const MANIFEST: &str = include_str!("../ui/manifest.webmanifest");
 /// do not show one on their own.
 pub const SW_JS: &str = include_str!("../ui/sw.js");
 
+/// A report that is a file rather than a page the box serves: `header`'s own
+/// `<style>` gets the stack's and the platform's tokens inlined ahead of it, so it
+/// looks like every served page with nothing to fetch.
+#[must_use]
+pub fn standalone(header: &str) -> String {
+    header.replacen(
+        "<style>",
+        &format!(
+            "<style>\n{}\n{}\n",
+            ems_service::edge::STACK_CSS,
+            ems_service::edge::EMS_CSS
+        ),
+        1,
+    )
+}
+
 /// The page's routes: `/` and its four files.
 pub fn router<S: Clone + Send + Sync + 'static>() -> axum::Router<S> {
     axum::Router::new()
@@ -54,6 +70,7 @@ pub fn router<S: Clone + Send + Sync + 'static>() -> axum::Router<S> {
             "/manifest.webmanifest",
             get(|| async { file(MANIFEST, "application/manifest+json") }),
         )
+        .merge(ems_service::edge::stack())
 }
 
 #[cfg(test)]

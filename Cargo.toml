@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/ems-core", "crates/ems-device", "crates/ems-drv", "crates/ems-flex", "crates/ems-grid", "crates/ems-realtime", "crates/ems-tariff", "crates/ems-forecast", "crates/ems-optimizer", "crates/ems-events", "crates/ems-service", "crates/ems-sim", "services/agentd", "services/fleetd", "services/forecastd", "services/hemsd", "services/bemsd", "services/cemsd", "services/histd", "services/obsd", "services/portald", "services/tariffd", "tools/ems-wasm", "xtask"]
 
 [workspace.package]
-version      = "0.20.0"
+version      = "0.21.0"
 authors      = ["hupe1980"]
 edition      = "2024"
 license      = "MIT OR Apache-2.0"
@@ -14,13 +14,13 @@ rust-version = "1.99"
 [workspace.dependencies]
 opcua-kit = { version = "0.2", default-features = false }
 openadr = { version = "0.14", default-features = false }
-mbus-kit = { version = "0.4.0", default-features = false }
+mbus-kit = { version = "0.5", default-features = false }
 # Modbus TCP and RTU framing, client and server: sans-I/O, no_std, no allocation, no dependencies.
 modbus-kit = { version = "0.3", default-features = false }
 # Solar position (NREL SPA), irradiance and the PV system chain: no_std, no dependencies.
 renewables = { version = "0.4", default-features = false, features = ["std"] }
-matter-kit = { version = "0.4", default-features = false }
-ocpp-kit = { version = "0.9", default-features = false, features = ["v1_6"] }
+matter-kit = { version = "0.5", default-features = false }
+ocpp-kit = { version = "0.13", default-features = false, features = ["v1_6"] }
 # ── External ────────────────────────────────────────────────────────────────
 thiserror    = "2"
 serde        = { version = "1", features = ["derive"] }
@@ -32,29 +32,29 @@ rust_decimal = { version = "1", features = ["macros", "db-tokio-postgres"] }
 uuid         = { version = "1", features = ["v4", "v7", "serde"] }
 tracing      = "0.1"
 # Rust-defined fleet specialists use the embedded redb journal.
-agentplane   = { version = "0.65", default-features = false, features = ["redb"] }
+agentplane   = { version = "0.66", default-features = false, features = ["redb"] }
 anyhow       = "1"
 toml         = { version = "1", default-features = false, features = ["parse", "serde"] }
 
 # Read ENTSO-E day-ahead documents and build their queries. No I/O: fetching belongs to tariffd.
-entsoe       = { version = "0.1" }
+entsoe       = { version = "0.2" }
 
 # Berlin settlement calendar, OBIS identifiers and metering rules.
-metering     = { version = "0.36", features = ["serde"] }
+metering     = { version = "0.40", features = ["serde"] }
 
 # The negative-price rule of § 51 EEG for one plant.
-eeg          = { version = "0.5", features = ["time"] }
-abgaben      = { version = "0.2", default-features = false }
+eeg          = { version = "0.6", features = ["time"] }
+abgaben      = { version = "0.3", default-features = false }
 
 # Read, build and filter CloudEvents.
-cloudevents-kit = { version = "0.2", default-features = false }
+cloudevents-kit = { version = "0.3", default-features = false }
 
 # Keep transport and TLS in the edge daemon.
-eebus        = { version = "0.18", default-features = false, features = ["std"] }
+eebus        = { version = "0.19", default-features = false, features = ["std"] }
 
 # Use the sans-I/O session engines and the workspace time types. Default TLS features pull in ring.
 # Exact grid flexibility (limits, one power sign) and its EEBUS and S2 converters.
-flexibility  = { version = "0.9", default-features = false }
+flexibility  = { version = "0.10", default-features = false }
 s2-kit       = { version = "0.8", default-features = false, features = ["std", "time", "uuid"] }
 # Select local interfaces for mDNS announcements.
 if-addrs     = { version = "0.15" }
@@ -66,18 +66,18 @@ sunspec-kit  = { version = "0.3", default-features = false }
 good_lp      = { version = "1.15", default-features = false }
 
 # ── Internal (path + version so the domain crates can be published) ─────────
-ems-core      = { path = "crates/ems-core",      version = "0.20" }
-ems-device    = { path = "crates/ems-device",    version = "0.20" }
-ems-drv       = { path = "crates/ems-drv",       version = "0.20" }
-ems-flex      = { path = "crates/ems-flex",      version = "0.20" }
-ems-grid      = { path = "crates/ems-grid",      version = "0.20" }
-ems-tariff    = { path = "crates/ems-tariff",    version = "0.20" }
-ems-forecast  = { path = "crates/ems-forecast",  version = "0.20" }
-ems-optimizer = { path = "crates/ems-optimizer", version = "0.20" }
-ems-realtime  = { path = "crates/ems-realtime",  version = "0.20" }
-ems-events    = { path = "crates/ems-events",    version = "0.20" }
-ems-service   = { path = "crates/ems-service",   version = "0.20" }
-ems-sim       = { path = "crates/ems-sim",       version = "0.20" }
+ems-core      = { path = "crates/ems-core",      version = "0.21" }
+ems-device    = { path = "crates/ems-device",    version = "0.21" }
+ems-drv       = { path = "crates/ems-drv",       version = "0.21" }
+ems-flex      = { path = "crates/ems-flex",      version = "0.21" }
+ems-grid      = { path = "crates/ems-grid",      version = "0.21" }
+ems-tariff    = { path = "crates/ems-tariff",    version = "0.21" }
+ems-forecast  = { path = "crates/ems-forecast",  version = "0.21" }
+ems-optimizer = { path = "crates/ems-optimizer", version = "0.21" }
+ems-realtime  = { path = "crates/ems-realtime",  version = "0.21" }
+ems-events    = { path = "crates/ems-events",    version = "0.21" }
+ems-service   = { path = "crates/ems-service",   version = "0.21" }
+ems-sim       = { path = "crates/ems-sim",       version = "0.21" }
 
 # Shared runtime dependencies
 

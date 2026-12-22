@@ -1410,6 +1410,7 @@ mod tests {
             roof: None,
             levies_year: Some(2027),
             levy_reserved: Some(crate::home::ReservedLevy {
+                levy: crate::home::Reserved::Stromsteuer,
                 year: 2027,
                 ct_per_kwh: rust_decimal::Decimal::ONE,
             }),

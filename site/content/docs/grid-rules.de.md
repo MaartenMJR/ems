@@ -37,6 +37,8 @@ Die Reduzierung begrenzt den Netzbezug, der den steuerbaren Geräten zuzurechnen
 
 Der Wächter rechnet eine Speicherentladung nur an, wenn sie gemessen, anhaltend und mit dem Befehl für diesen Takt vereinbar ist. Ein nicht erreichbares steuerbares Gerät kann trotzdem Leistung beziehen, also reserviert der Wächter dessen möglichen Bezug und kennzeichnet die Annahme. Eine nicht gemessene Last schafft nie Spielraum für Einspeisung. Sicherungen, Phasengrenzen und Einspeisebegrenzungen gelten durchgehend. [Wächter und gemeinsame Grenzen](@/docs/architecture.de.md#two-kinds-of-limit-and-the-difference-matters).
 
+Der Wächter prüft jede Grenze an den Zählern, nie an dem, was der Plan über das Haus annimmt. Ein Planer mit einer falschen Beobachtung kann verlangen, was er will; die Befehle halten die § 14a-Obergrenze und die Einspeisebegrenzung am gemessenen Netzanschlusspunkt trotzdem ein. Ein Prüfer, der den Zustand des Planers liest, bestätigt dessen Fehler ([Agreement Is Not Assurance, arXiv 2611.15363](https://arxiv.org/abs/2611.15363)); deshalb bricht `cargo xtask check-guard-inputs` den Build ab, sobald der Wächter einen Plan, eine Prognose oder einen Rat nennt.
+
 ## Die EEBUS-Begrenzungsmaschine {#the-eebus-limitation-machine}
 
 Die Grenze des Netzbetreibers erreicht das Haus über eine Steuerbox, die mit dem Smart-Meter-Gateway eingebaut wird und mit dem Gateway über EEBUS spricht. Das Gateway folgt dem EEBUS-Zustandsautomaten für die Begrenzung der Leistungsaufnahme (LPC), und der Wächter wendet die Grenze des aktuellen Zustands an:
@@ -50,6 +52,8 @@ Die Grenze des Netzbetreibers erreicht das Haus über eine Steuerbox, die mit de
 | `unlimited/autonomous` | So lange ohne Verbindung, dass der Failsafe aufgehoben wurde |
 
 Ein Gerät, das während eines Netznotfalls neu startet, kommt begrenzt zurück, nicht mit voller Leistung. Bleibt der Heartbeat der Steuerbox aus, gilt der Failsafe-Wert; erst nach der Mindestdauer des Failsafe führt ein anhaltender Verbindungsverlust in den autonomen Betrieb. Die Einrichtung zeigt das Alter des Heartbeats, und der Nachweis unterscheidet zwischen dem Empfang einer Grenze und der beobachteten Reaktion des Geräts. [Gerätediagnose](@/docs/devices.de.md).
+
+Das Gateway hält immer einen Failsafe-Wert: `failsafe_kw` aus den Einstellungen des EEBUS-Treibers, sonst das eigene § 14a-Minimum des Standorts [BK6-22-300 A1 4.5.2], gehalten für `failsafe_hours` (Standard 2). Eine Dauer außerhalb von zwei bis 24 Stunden [LPC-022] oder eine negative oder ungültige Leistung beendet den Start, statt still begrenzt zu werden.
 
 ## § 9 EEG: zwei Begrenzungen mit unterschiedlichem Bezug {#ss-9-eeg-two-caps-with-different-references}
 

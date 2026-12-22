@@ -70,8 +70,9 @@ links = [
 [[extra.systems]]
 name = "Building"
 tag = "BEMS"
-text = "Compare two charging stations with the building’s feeder meter during a zone sensor fault, or explore how shared solar energy is allocated to tenants."
+text = "Share a § 14a limit between a heat pump and six tenants’ wallboxes over OCPP, compare charging stations with the feeder meter, or explore how shared solar energy is allocated to tenants."
 links = [
+  { label = "Control a rented building", path = "@/docs/simulation.md", anchor = "control-a-rented-building" },
   { label = "Replay a building handover", path = "@/docs/simulation.md", anchor = "replay-a-building-handover" },
   { label = "Explore tenant allocation", path = "@/docs/simulation.md", anchor = "compare-community-allocations" },
 ]
@@ -159,6 +160,10 @@ a = "No. Each gateway adds a small fixed rank per quarter hour, derived from its
 [[extra.faq]]
 q = "Can the household gateway work offline?"
 a = "The guard, arbiter and planner run locally. The fleet supplies prices and weather. During a network outage the gateway uses its cached inputs."
+
+[[extra.faq]]
+q = "Can ems manage a multi-family building under § 14a?"
+a = "Yes, in simulation. bemsd shares one § 14a limit at the connection between a heat pump and the tenants’ wallboxes, sends each wallbox its limit over OCPP, and lets the tenancy agreement’s priority decide who waits. A wallbox that does not confirm its limit is counted at its full power, and a journal records every limit each device received."
 
 [[extra.faq]]
 q = "How are household savings calculated?"

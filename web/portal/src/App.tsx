@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { label } from "./labels";
 import {
 	downloadReceipt,
 	type Receipt,
@@ -48,7 +49,7 @@ function Evidence({ receipt }: { receipt: Receipt }) {
 					min={0}
 					max={e.requested_wh}
 					value={Math.min(delivered, e.requested_wh)}
-					aria-label="Requested energy delivered"
+					aria-label={label.delivered}
 				/>
 			)}
 			<dl className="facts">
@@ -143,7 +144,7 @@ function History({ days }: { days: Day[] }) {
 			<header className="controls">
 				<h2>Energy history</h2>
 				<select
-					aria-label="History period"
+					aria-label={label.historyPeriod}
 					value={windowDays}
 					onChange={(e) => setWindowDays(Number(e.target.value))}
 				>
@@ -187,7 +188,12 @@ function History({ days }: { days: Day[] }) {
 						return (
 							<g key={date}>
 								{date === selected && (
-									<rect x={i * 10} width="10" height="100" fill="#d6e7dd" />
+									<rect
+										x={i * 10}
+										width="10"
+										height="100"
+										className="fill-fill-strong"
+									/>
 								)}
 								{report ? (
 									<rect
@@ -195,12 +201,14 @@ function History({ days }: { days: Day[] }) {
 										width="8"
 										y={h === 0 ? 99 : 100 - h}
 										height={h === 0 ? 1 : h}
-										fill={date === selected ? "#164d39" : "#538772"}
+										className={
+											date === selected ? "fill-accent" : "fill-chart-1"
+										}
 									/>
 								) : (
 									<path
 										d={`M${i * 10 + 2},96 l6,-6`}
-										stroke="#627168"
+										className="stroke-text-2"
 										vectorEffect="non-scaling-stroke"
 									/>
 								)}
@@ -210,7 +218,7 @@ function History({ days }: { days: Day[] }) {
 				</svg>
 				<input
 					type="range"
-					aria-label="Inspect energy by day"
+					aria-label={label.inspectDay}
 					aria-valuetext={`${dayLabel(selected)}, ${flows[flow]}, ${readingText}`}
 					min="0"
 					max={windowDays - 1}
@@ -225,7 +233,7 @@ function History({ days }: { days: Day[] }) {
 			<div className="day-reading">
 				<button
 					type="button"
-					aria-label="Previous day"
+					aria-label={label.previousDay}
 					disabled={selected === dates[0]}
 					onClick={() => setSelectedDay(dates[dates.indexOf(selected) - 1])}
 				>
@@ -237,7 +245,7 @@ function History({ days }: { days: Day[] }) {
 				</div>
 				<button
 					type="button"
-					aria-label="Next day"
+					aria-label={label.nextDay}
 					disabled={selected === days[0].day}
 					onClick={() => setSelectedDay(dates[dates.indexOf(selected) + 1])}
 				>

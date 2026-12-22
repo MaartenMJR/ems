@@ -28,6 +28,7 @@ Starte eine Demo und öffne die lokale Adresse, die sie ausgibt.
 |---|---|---|---|
 | Haushalt | `cargo run -p hemsd -- demo` | `127.0.0.1:8080` | Öffne **Plan** und vergleiche zwei Abfahrtsziele. |
 | Gebäude | `cargo run -p bemsd -- demo` | `127.0.0.1:8081` | Öffne die Übergabe und gehe Schritt für Schritt von der Anfrage bis zum Eintreffen des letzten Messwerts einer Station. |
+| Mietshaus | `cargo run -p bemsd -- building` | Terminal | Lies 18:00 bis 20:00: die § 14a-Grenze, geteilt zwischen Wärmepumpe und sechs Wallboxen, und die Station, die mit ihrer Nennleistung zählt. |
 | Energiegemeinschaft | `cargo run -p bemsd -- community --viewer member-a` | `127.0.0.1:8083` | Melde dich mit den ausgegebenen Zugangsdaten an und prüfe deinen Anteil an der zweiten Viertelstunde um 02:00 in der Nacht der Zeitumstellung, dem 25. Oktober 2026. |
 | Industriestandort | `cargo run -p cemsd -- demo` | `127.0.0.1:8082` | Vergleiche die Entscheidung des Batteriespeichers um 02:55 mit dem Warten bis 02:57, kurz vor der Zeitumstellung im Herbst. |
 

@@ -168,7 +168,7 @@ async fn rehearse() -> Result<Vec<Decision>> {
 pub(super) async fn router() -> Result<Router> {
     let evidence = rehearse().await?;
     let mut html = String::from(
-        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Heizreserve · Westgebäude</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/replay.css"><main class="screen building"><a href="/">Zur Gebäudeübergabe</a><p class="cap">Westgebäude · Simulation</p><h1>Heizreserve</h1><p>24 kW stehen für Laden und Heizreserve zur Verfügung. Ein gültiger Zonenwert von 20 bis 23 °C gibt die reservierten 6 kW zum Laden frei.</p>"#,
+        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Heizreserve · Westgebäude</title><link rel="stylesheet" href="/stack.css"><link rel="stylesheet" href="/ems.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/replay.css"><main class="screen building"><a href="/">Zur Gebäudeübergabe</a><p class="cap">Westgebäude · Simulation</p><h1>Heizreserve</h1><p>24 kW stehen für Laden und Heizreserve zur Verfügung. Ein gültiger Zonenwert von 20 bis 23 °C gibt die reservierten 6 kW zum Laden frei.</p>"#,
     );
     for row in &evidence {
         write!(

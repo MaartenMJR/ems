@@ -152,8 +152,11 @@ def test_hemsd_holds_the_roofs_statutory_feed_in_cap(hemsd):
 
 
 def test_hemsd_acknowledges_a_limit_and_the_failsafe_values(hemsd):
-    _, box, ship = hemsd
-    box.connect(ship, timeout=30)
+    house, box, ship = hemsd
+    box.watch(house).connect(ship, timeout=30)
     ack = box.limit(4.2)
     assert ack.active and ack.kw == pytest.approx(4.2)
     box.failsafe(4.2, duration=7200)
+    # Acknowledged is not taken: the meter has to agree.
+    house.wait(20)
+    house.assert_limits_taken()

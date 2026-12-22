@@ -16,18 +16,21 @@ means the test is.
 """
 
 from ._native import __version__, sunspec_offset
-from .errors import HemsError, LimitRefused, NoAnswer, NotConnected
-from .house import DEVICES, Breach, House, Reading, Write
+from .errors import HemsError, LimitRefused, LostLimit, NoAnswer, NotConnected
+from .house import DEVICES, RESPONSE_S, Breach, House, Limit, Reading, Write
 from .steuerbox import Acknowledgement, Event, Steuerbox
 
 __all__ = [
     "DEVICES",
+    "RESPONSE_S",
     "Acknowledgement",
     "Breach",
     "Event",
     "HemsError",
     "House",
+    "Limit",
     "LimitRefused",
+    "LostLimit",
     "NoAnswer",
     "NotConnected",
     "Reading",

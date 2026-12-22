@@ -95,6 +95,10 @@ von ems hat dieselbe Grenze ([Geräteanleitung](@/docs/devices.de.md#connect-eeb
 | connection | ❌ failed | no SHIP session: the TLS handshake fails (no cipher suite in common) |
 <!-- /emstest:interop:jEEBus -->
 
+## Planungs-Benchmark {#planning-benchmark}
+
+Zusammenspiel mit einer Steuerbox sagt nichts darüber, wie gut ein Energiemanager plant. Dafür spielt ems die veröffentlichten Häuser des [SMART-HEMS-Benchmark](https://github.com/SMART-HEMS-Benchmark/smart-hems-benchmark) mit `hemsd benchmark` nach, neben Zeilen für reinen Netzbezug, Eigenverbrauch und perfekte Voraussicht auf denselben Viertelstunden: [Ergebnisse und wie man sie reproduziert](@/docs/simulation.de.md#replay-a-benchmark-scenario).
+
 ## Eine Gegenstelle hinzufügen {#add-a-peer}
 
 Eine Gegenstelle ist eine Klasse in `emstest.peers`, die sagt, wie der Manager

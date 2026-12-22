@@ -1,3 +1,4 @@
 {
+  "files": { "includes": ["**", "!src/stack.css", "!src/Icon.tsx"] },
   "css": { "parser": { "tailwindDirectives": true } }
 }

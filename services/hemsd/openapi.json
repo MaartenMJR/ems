@@ -3435,12 +3435,31 @@
         ],
         "type": "object"
       },
+      "Reserved": {
+        "description": "The reserved levy in a price from `now` on. A signed price sheet brings its\nown figures, so what it prices uses none.\nThe two figures a price can carry under a reservation.",
+        "oneOf": [
+          {
+            "const": "stromsteuer",
+            "description": "The Stromsteuer, set by a law that is passed but not yet promulgated.",
+            "type": "string"
+          },
+          {
+            "const": "paragraph_19_strom_nev",
+            "description": "The Aufschlag für besondere Netznutzung (§ 19 StromNEV), published by\nthe grid operators under reservation. Named as `[tariff.levies]` names it.",
+            "type": "string"
+          }
+        ]
+      },
       "ReservedLevy": {
-        "description": "The Aufschlag für besondere Netznutzung (§ 19 StromNEV) as published under\nreservation.",
+        "description": "A figure in the prices that its publisher may still change.",
         "properties": {
           "ct_per_kwh": {
             "description": "The published figure, net ct/kWh.",
             "type": "string"
+          },
+          "levy": {
+            "$ref": "#/components/schemas/Reserved",
+            "description": "Which figure."
           },
           "year": {
             "description": "The year it applies to.",
@@ -3449,6 +3468,7 @@
           }
         },
         "required": [
+          "levy",
           "year",
           "ct_per_kwh"
         ],
@@ -4471,7 +4491,7 @@
   "info": {
     "description": "The local API of a hems box. A request authenticated by the session cookie that changes anything must carry `Content-Type: application/json`.",
     "title": "hemsd",
-    "version": "0.20.0"
+    "version": "0.21.0"
   },
   "openapi": "3.1.0",
   "paths": {

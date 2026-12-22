@@ -16,8 +16,8 @@ use eebus::ship::Ski;
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
 use eebus::tls::ShipTls;
 use eebus::usecases::limitation::{
-    self, EnergyGuardActor, Failsafe, FailsafeValue, GuardEvent, Hold, LimitWrite, NextWrite,
-    Unanswered,
+    self, Direction, EnergyGuardActor, Failsafe, FailsafeValue, FailsafeValues, GuardEvent, Hold,
+    LimitWrite, NextWrite, Unanswered,
 };
 use eebus::usecases::lpc;
 use time::OffsetDateTime;
@@ -152,6 +152,18 @@ impl Steuerbox {
     }
 }
 
+/// The failsafe values the box writes on commissioning: the § 14a minimum of one
+/// controllable device `[BK6-22-300 A1 4.5.2]` for the shortest Failsafe Duration
+/// Minimum `[LPC-922]`. A test that requires other values overrides them.
+fn opening_failsafe() -> FailsafeValues {
+    FailsafeValues::new(core::time::Duration::from_hours(2)).consumption(4_200)
+}
+
+/// `wanted` as the values the guard requires of the consumption direction.
+fn consumption_values(wanted: Failsafe) -> FailsafeValues {
+    FailsafeValues::new(wanted.duration_minimum).consumption(wanted.limit)
+}
+
 fn guard() -> (Engine, EnergyGuardActor) {
     let mut device = LocalDevice::new(
         "n:emstest",
@@ -171,11 +183,12 @@ fn guard() -> (Engine, EnergyGuardActor) {
     let mut engine = Engine::new(device);
     engine.add_use_case([1], 1, &lpc::ENERGY_GUARD);
     let actor = EnergyGuardActor::new(
-        lpc::DIRECTION,
         client,
         diagnosis,
+        opening_failsafe(),
         core::time::Duration::ZERO,
-    );
+    )
+    .expect("the opening failsafe values are in range");
     (engine, actor)
 }
 
@@ -206,7 +219,7 @@ fn held(
     peer: &eebus::model::AddressDevice,
     now: core::time::Duration,
 ) -> Option<(f64, Hold)> {
-    match guard.next_limit_write(peer, now) {
+    match guard.next_limit_write(peer, Direction::Consumption, now) {
         NextWrite::Held { until, by } => Some((until.saturating_sub(now).as_secs_f64(), by)),
         _ => None,
     }
@@ -219,7 +232,7 @@ fn opening_limit_underway(
     now: core::time::Duration,
     deadline: core::time::Duration,
 ) -> bool {
-    match guard.next_limit_write(peer, now) {
+    match guard.next_limit_write(peer, Direction::Consumption, now) {
         NextWrite::AwaitingAnswer | NextWrite::Due => true,
         NextWrite::Held { until, .. } => until.saturating_sub(now) <= deadline,
         _ => false,
@@ -232,7 +245,7 @@ fn awaiting_limit(
     peer: &eebus::model::AddressDevice,
     now: core::time::Duration,
 ) -> bool {
-    let next = guard.next_failsafe_write(peer, now);
+    let next = guard.next_failsafe_write(peer, Direction::Consumption, now);
     [next.limit, next.duration_minimum].contains(&NextWrite::AwaitingLimit)
 }
 
@@ -303,7 +316,7 @@ async fn run(
                                 "deactivated".into()
                             },
                         );
-                        if guard.require(&peer, Some(limit)).is_err() {
+                        if guard.require(&peer, Direction::Consumption, Some(limit)).is_err() {
                             let _ = reply.send(Answer::Refused(u32::MAX));
                             continue;
                         }
@@ -323,21 +336,21 @@ async fn run(
                             let _ = reply.send(FailsafeAnswer::NotReady);
                             continue;
                         };
-                        if guard.require_failsafe(&peer, wanted).is_err() {
+                        if guard.require_failsafe(&peer, consumption_values(wanted)).is_err() {
                             let _ = reply.send(FailsafeAnswer::Unavailable);
                             continue;
                         }
                         log.push("failsafe-required", wanted.to_string());
                         // A value already in force is not written again, so
                         // its answer is the state, not a write's result.
-                        if guard.applied_failsafe(&peer) == Some(wanted) {
+                        if guard.applied_failsafe(&peer, Direction::Consumption) == Some(wanted) {
                             let _ = reply.send(FailsafeAnswer::InForce);
                             continue;
                         }
                         // The guard's own schedule: what waits for a limit
                         // (§2.11) or a value's five minutes (§2.10) is said now
                         // rather than timed out.
-                        let next = guard.next_failsafe_write(&peer, now);
+                        let next = guard.next_failsafe_write(&peer, Direction::Consumption, now);
                         let schedule = [next.limit, next.duration_minimum];
                         // The guard sends its opening limit itself (§2.11); while
                         // that write is due or in flight, the values follow it.
@@ -457,8 +470,10 @@ async fn run(
                     .peer(&found)
                     .and_then(|remote| limitation::locate(remote, lpc::DIRECTION))
                 {
-                    guard.attach(hub.engine_mut(), peer, now);
-                    log.push("discovered", "a Controllable System for LPC");
+                    match guard.attach(hub.engine_mut(), peer, now) {
+                        Ok(()) => log.push("discovered", "a Controllable System for LPC"),
+                        Err(error) => log.push("discovered", format!("not served: {error}")),
+                    }
                 } else {
                     log.push("discovered", "no Controllable System for LPC on this peer");
                 }
@@ -471,7 +486,7 @@ async fn run(
         }
         for report in reports {
             match report {
-                GuardEvent::Ready { device: ready } => {
+                GuardEvent::Ready { device: ready, .. } => {
                     log.push("ready", "the Controllable System is bound");
                     device = Some(ready);
                     status.send_modify(|s| s.ready = true);
@@ -496,7 +511,8 @@ async fn run(
                     // Values waiting on the opening limit wait for nothing now.
                     if let (Some(pending), Some(peer)) = (&failsafe, &device)
                         && awaiting_limit(&guard, peer, now)
-                        && guard.applied_failsafe(peer) != Some(pending.wanted)
+                        && guard.applied_failsafe(peer, Direction::Consumption)
+                            != Some(pending.wanted)
                     {
                         settle(&mut failsafe, FailsafeAnswer::AwaitingLimit);
                     }
@@ -553,7 +569,7 @@ async fn run(
             }
         }
         if let (Some(pending), Some(peer)) = (&failsafe, &device)
-            && guard.applied_failsafe(peer) == Some(pending.wanted)
+            && guard.applied_failsafe(peer, Direction::Consumption) == Some(pending.wanted)
         {
             settle(&mut failsafe, FailsafeAnswer::InForce);
         }

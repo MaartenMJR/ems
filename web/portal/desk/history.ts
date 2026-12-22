@@ -1,5 +1,16 @@
 import uPlot from "uplot";
 import "./style.css";
+import { label } from "../src/labels";
+
+/** A stack token resolved to a colour a canvas can draw: `light-dark()` resolves only on an element. */
+function token(name: string): string {
+	const probe = document.createElement("span");
+	probe.style.color = `var(${name})`;
+	document.body.append(probe);
+	const color = getComputedStyle(probe).color;
+	probe.remove();
+	return color;
+}
 
 interface Reading {
 	start_unix_s: number;
@@ -97,7 +108,7 @@ class MeterHistory extends HTMLElement {
             <header class="range-header"><div><h3>Grid exchange</h3><p class="coverage"></p></div>
             <div class="legend"><span>Import ↑ · kWh</span><span>Export ↓ · kWh</span></div></header>
             <p class="history-hint">Drag to zoom. Tap or use the arrow keys to inspect a quarter.</p>
-            <div class="history-chart" tabindex="0" role="slider" aria-label="Inspect grid exchange by quarter hour"></div>
+            <div class="history-chart" tabindex="0" role="slider" aria-label="${label.inspectQuarter}"></div>
             <div class="sample"><time></time><div><strong></strong><span></span></div></div>
             <div class="history-actions">
             <button type="button" data-action="peak">Peak import</button>
@@ -188,7 +199,7 @@ class MeterHistory extends HTMLElement {
 				},
 				axes: [
 					{
-						stroke: "#536c63",
+						stroke: token("--text-2"),
 						grid: { show: false },
 						space: 80,
 						values: (u, ticks) =>
@@ -202,8 +213,8 @@ class MeterHistory extends HTMLElement {
 							),
 					},
 					{
-						stroke: "#536c63",
-						grid: { stroke: "#dce6df", width: 1 },
+						stroke: token("--text-2"),
+						grid: { stroke: token("--separator"), width: 1 },
 						size: 56,
 						values: (_, ticks) => ticks.map((v) => number.format(Math.abs(v))),
 					},
@@ -212,15 +223,15 @@ class MeterHistory extends HTMLElement {
 					{},
 					{
 						label: "Import (kWh)",
-						stroke: "#116751",
-						fill: "#11775e",
+						stroke: token("--chart-1"),
+						fill: token("--chart-1"),
 						paths: bar,
 						points: { show: false },
 					},
 					{
 						label: "Export (kWh)",
-						stroke: "#8c5013",
-						fill: "#c17a2c",
+						stroke: token("--chart-3"),
+						fill: token("--chart-3"),
 						paths: bar,
 						points: { show: false },
 					},

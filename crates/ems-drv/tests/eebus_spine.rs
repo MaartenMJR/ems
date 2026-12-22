@@ -19,7 +19,9 @@ use core::time::Duration as StdDuration;
 
 use eebus::model::{DeviceType, EntityType};
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
-use eebus::usecases::limitation::{self, EnergyGuardActor, GuardEvent, LimitWrite};
+use eebus::usecases::limitation::{
+    self, Direction, EnergyGuardActor, FailsafeValues, GuardEvent, LimitWrite,
+};
 use eebus::usecases::monitoring::{Measurand, MonitoredUnit, Naming};
 use eebus::usecases::{lpc, mgcp};
 use ems_core::prelude::{AssetId, Power};
@@ -81,7 +83,11 @@ fn steuerbox() -> (Engine, EnergyGuardActor, ConnectionPoint) {
             .set_data(mgcp::curtailment_description())
             .expect("the description MGCP Table 23 fixes");
     }
-    let actor = EnergyGuardActor::new(lpc::DIRECTION, client, diagnosis, StdDuration::ZERO);
+    // The box writes the household's own failsafe values on commissioning, so the
+    // tests below see the household fall back to what it was built with.
+    let failsafe = FailsafeValues::new(StdDuration::from_secs(2 * 3600)).consumption(10_500);
+    let actor = EnergyGuardActor::new(client, diagnosis, failsafe, StdDuration::ZERO)
+        .expect("in-range failsafe values");
     (
         engine,
         actor,
@@ -214,7 +220,9 @@ impl Wire {
                 .peers()
                 .find_map(|remote| limitation::locate(remote, lpc::DIRECTION));
             if let Some(peer) = peer {
-                self.guard.attach(&mut self.guard_engine, peer, mono);
+                self.guard
+                    .attach(&mut self.guard_engine, peer, mono)
+                    .expect("the guard serves consumption");
                 self.attached = true;
             }
         }
@@ -331,7 +339,11 @@ fn a_steuerbox_discovers_the_box_and_writes_a_limit_that_reaches_the_guard() {
         .device
         .clone();
     wire.guard
-        .require(&device, Some(LimitWrite::active(4_200.0)))
+        .require(
+            &device,
+            Direction::Consumption,
+            Some(LimitWrite::active(4_200.0)),
+        )
         .expect("a finite, non-negative limit");
     wire.tick(62);
     wire.tick(63);
@@ -400,7 +412,11 @@ fn a_dropped_session_does_not_by_itself_restrain_the_household() {
         .device
         .clone();
     wire.guard
-        .require(&device, Some(LimitWrite::active(4_200.0)))
+        .require(
+            &device,
+            Direction::Consumption,
+            Some(LimitWrite::active(4_200.0)),
+        )
         .expect("a finite, non-negative limit");
     wire.tick(62);
     wire.tick(63);

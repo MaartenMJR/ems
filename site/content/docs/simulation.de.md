@@ -1,6 +1,6 @@
 +++
 title = "Simulation und Zähler-Replay"
-description = "ems ohne Hardware testen: Haushalt mit PV-Anlage, Speicher und Steuerbox simulieren, OCPP-Wallbox, OpenADR und Energiegemeinschaft nachspielen."
+description = "ems ohne Hardware testen: Haushalt mit PV und Steuerbox simulieren, eine § 14a-Grenze im Mietshaus auf Wärmepumpe und Wallboxen verteilen, OCPP und OpenADR nachspielen."
 weight = 12
 
 [extra]
@@ -19,6 +19,7 @@ Du kannst jeden Teil von ems ohne Hardware testen. Referenztage lassen den echte
 | Wird ein Warmwasser-, Heiz- oder Ladeziel am Zähler erreicht? | `hemsd thermal-trial`, `winter-day`, `ev-departure` | [Haushaltsversuche](#check-a-winter-hot-water-target) |
 | Wie schneidet der Planer in einem veröffentlichten Benchmark ab? | `hemsd benchmark` | [Benchmark](#replay-a-benchmark-scenario) |
 | Sind die Ladestationen eines Gebäudes einer Reduzierung gefolgt? | `cargo run -p bemsd -- demo` | [Übergabe im Gebäude](#replay-a-building-handover) |
+| Wie teilt ein Mietshaus eine § 14a-Grenze? | `cargo run -p bemsd -- building` | [Mietshaus](#control-a-rented-building) |
 | Wie unterscheiden sich die Verteilschlüssel einer Energiegemeinschaft? | `cargo run -p bemsd -- community` | [Energiegemeinschaft](#compare-community-allocations) |
 | Stimmt ein industrielles Zählregister mit dem Abrechnungszähler überein? | `cargo run -p cemsd -- reconcile` | [Schichtabgleich](#check-a-shift-against-its-meter) |
 
@@ -332,6 +333,31 @@ Wähle unter **Beispielfall wechseln** den Fall **West-02 nach Verbindungsabbruc
 Vergleiche in jedem Fall die angeforderte Obergrenze mit den unabhängig empfangenen Messwerten der Stationen. Das Budget von 24 kW und die Reserve von 6 kW sind Eingaben dieses Testaufbaus.
 
 Öffne im Fall des Sensorfehlers **KNX-Zähler am Ladeabgang vergleichen**. Ein separater virtueller Abgangszähler sendet vorzeichenbehaftete Watt auf Gruppe `2/1/3` (DPT 14.056) über UDP auf Loopback. Alle drei Varianten nutzen dieselbe Stationssumme von 18 kW. Ein Abgangsmesswert von 22 kW zeigt eine Überschreitung um 4 kW. Ein Telegramm, das drei Sekunden vor der Frist der Stationen empfangen wurde, ist zu alt für einen Vergleich: Die Probe erlaubt 100 W Differenz und höchstens zwei Sekunden Empfangsalter.
+
+## Ein Mietshaus steuern {#control-a-rented-building}
+
+Ein Mietshaus hat einen Anschluss und viele Geräte: hier eine Wärmepumpe mit 9 kW, sechs Wallboxen der Mietparteien mit je 11 kW über OCPP 1.6J und ein Dach mit 30 kWp. Führe aus:
+
+```sh
+cargo run -p bemsd -- building          # das Journal, zum Lesen
+cargo run -p bemsd -- building --json   # der Tag als ein JSON-Dokument
+```
+
+Der Netzbetreiber reduziert den Anschluss von 18:00 bis 20:00 auf das EMS-Minimum für die sieben steuerbaren Geräte des Hauses, 18,06 kW [BK6-22-300 A1 4.5.2]. Derselbe Wächter, der jeden Haushalt schützt, teilt es jede Minute auf:
+
+- Eine Wallbox läuft mit ihren 6 A oder gar nicht. Reicht das Budget nicht für jede laufende Wallbox, entscheidet die Priorität aus dem Mietvertrag, wer wartet; die Wärmepumpe erhält, was die Mindestwerte übrig lassen.
+- Jede Wallbox-Grenze geht als `ChargePointMaxProfile` in Watt an eine Station, die mit ihrem eigenen, für diesen Lauf erzeugten Passwort zugelassen ist.
+- Eine Station, die ihr Profil nicht bestätigt, wird nicht mehr gesteuert: Der Wächter rechnet ihren gemessenen Bezug, ohne Messwert ihre Nennleistung, bevor er den Rest verteilt. Ein Messwert, der keine Zahl ist, ist kein Messwert.
+
+```text
+§ 14a instruction 18:00–20:00: 18.1 kW at the connection, the EMS minimum for its devices; the devices drew at most 18.1 kW
+00:00  wallbox-6      11.0 kW  profile not confirmed: counted at its nameplate
+18:00  waermepumpe     1.5 kW  § 14a EnWG limit
+18:00  wallbox-2       5.6 kW  § 14a EnWG limit
+18:38  wallbox-1       4.5 kW  § 14a EnWG limit
+```
+
+Das Journal hält jede Grenze fest, die ein Gerät erhalten hat, mit Zeit, Wert, Grund und ob das Gerät sie bestätigt hat. Es nennt Geräte bei ihrer Kennung, nie Mietparteien. Der Tag läuft auf einer logischen Uhr, das Journal ist deshalb bei jedem Lauf gleich.
 
 ## Verteilungen in der Energiegemeinschaft vergleichen {#compare-community-allocations}
 

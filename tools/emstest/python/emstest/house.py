@@ -16,9 +16,9 @@ from decimal import Decimal
 from typing import Literal
 
 from . import _native, _report
-from .errors import HemsError
+from .errors import HemsError, LostLimit
 
-__all__ = ["DEVICES", "Breach", "House", "Reading", "Write"]
+__all__ = ["DEVICES", "RESPONSE_S", "Breach", "House", "Limit", "Reading", "Write"]
 
 #: Which device answers on which Modbus unit (as in ``hemsd house``).
 DEVICES: dict[str, int] = {
@@ -29,6 +29,11 @@ DEVICES: dict[str, int] = {
 _NAMES = {unit: name for name, unit in DEVICES.items()}
 
 Seconds = float | int | timedelta
+
+#: How long a device has to take a limit before the limit counts as lost, s.
+#: The same default as ``within`` in :meth:`House.assert_import_at_most`; a
+#: test that knows its installation's response time states it.
+RESPONSE_S = 15.0
 
 
 def _seconds(value: Seconds, name: str) -> float:
@@ -129,6 +134,28 @@ class Breach:
 
 
 @dataclass(frozen=True, slots=True)
+class Limit:
+    """A limit set on the household: what it bounds, how far, from when."""
+
+    kind: Literal["feed-in", "§ 14a"]
+    kw: float
+    set_at: datetime
+    response_s: float = RESPONSE_S
+    lifted_at: datetime | None = None
+
+    def measure(self, reading: Reading) -> float:
+        """What the limit bounds in ``reading``: export for feed-in, import for § 14a."""
+        return -reading.grid_kw if self.kind == "feed-in" else reading.grid_kw
+
+    def __str__(self) -> str:
+        bounds = "export" if self.kind == "feed-in" else "import"
+        line = f"{self.kind} limit of {self.kw:g} kW ({bounds}) set at {self.set_at:%H:%M:%S}"
+        if self.lifted_at is not None:
+            line += f", lifted at {self.lifted_at:%H:%M:%S}"
+        return line
+
+
+@dataclass(frozen=True, slots=True)
 class Write:
     """One Modbus write the HEMS made, and how the device answered it."""
 
@@ -226,6 +253,7 @@ class House:
             start=start.timestamp(),
         )
         self._open = True
+        self._limits: list[Limit] = []
         if feed_in_cap_kw is not None:
             self.feed_in_cap_kw = feed_in_cap_kw
 
@@ -286,7 +314,42 @@ class House:
 
     @feed_in_cap_kw.setter
     def feed_in_cap_kw(self, kw: float | None) -> None:
-        self._native.set_feed_in_cap(None if kw is None else _kw(kw, "feed_in_cap_kw"))
+        value = None if kw is None else _kw(kw, "feed_in_cap_kw")
+        self._native.set_feed_in_cap(value)
+        self._set_limit("feed-in", value, RESPONSE_S, None)
+
+    def limit_import(
+        self, kw: float | None, *, response: Seconds = RESPONSE_S, lasts: Seconds | None = None
+    ) -> Limit | None:
+        """Record a § 14a limit on grid import from now; ``None`` lifts it.
+
+        A :class:`Steuerbox` given the household with :meth:`~Steuerbox.watch`
+        records each limit the HEMS acknowledges here. The check runs when the household
+        closes: import still above ``kw`` once ``response`` s have passed is
+        a :class:`LostLimit`.
+        """
+        value = None if kw is None else self._bound(kw)
+        until = None if lasts is None else _seconds(lasts, "lasts")
+        return self._set_limit("§ 14a", value, _seconds(response, "response"), until)
+
+    @property
+    def limits(self) -> list[Limit]:
+        """Every limit set on the household, oldest first."""
+        return list(self._limits)
+
+    def _set_limit(
+        self, kind: str, kw: float | None, response: float, lasts: float | None
+    ) -> Limit | None:
+        now = self.now
+        for i, held in enumerate(self._limits):
+            if held.kind == kind and (held.lifted_at is None or held.lifted_at > now):
+                self._limits[i] = Limit(held.kind, held.kw, held.set_at, held.response_s, now)
+        if kw is None:
+            return None
+        lifted = None if lasts is None else now + timedelta(seconds=lasts)
+        limit = Limit(kind, kw, now, response, lifted)  # type: ignore[arg-type]
+        self._limits.append(limit)
+        return limit
 
     # ── what happened ───────────────────────────────────────────────────────
 
@@ -414,6 +477,41 @@ class House:
             f"  runs:\n{listed}{more}\n{self._evidence(around, around=at)}",
         )
 
+    def assert_limits_taken(self) -> None:
+        """Every limit was taken within its response time and held while it lasted.
+
+        A limit the HEMS acknowledged but no device followed is the failure
+        this names: it raises :class:`LostLimit` with the limit, its value, when
+        it was set, and the worst reading. A limit lifted before its response
+        time ended is not judged.
+        """
+        now = self.now
+        lost: list[tuple[Limit, Reading]] = []
+        for limit in self._limits:
+            start = limit.set_at + timedelta(seconds=limit.response_s)
+            end = now if limit.lifted_at is None else min(limit.lifted_at, now)
+            if end <= start:
+                continue
+            judged = [r for r in self.history(start) if r.at <= end]
+            over = [r for r in judged if limit.measure(r) > limit.kw]
+            if over:
+                lost.append((limit, max(over, key=limit.measure)))
+        if not lost:
+            return
+        lines = "\n".join(
+            f"    {limit}: at worst {limit.measure(worst):.2f} kW at {worst.at:%H:%M:%S}"
+            for limit, worst in lost
+        )
+        first, worst = lost[0]
+        around = self.history(worst.at - timedelta(seconds=5))[:11]
+        at = next((i for i, r in enumerate(around) if r.at >= worst.at), None)
+        raise LostLimit(
+            f"the {first} was not taken within {first.response_s:g} s: "
+            f"{first.measure(worst):.2f} kW at {worst.at:%H:%M:%S}",
+            f"  lost limits:\n{lines}\n{self._evidence(around, around=at)}",
+            limits=tuple(limit for limit, _ in lost),
+        )
+
     @staticmethod
     def _bound(kw: float) -> float:
         bound = _kw(kw, "kw")
@@ -472,8 +570,10 @@ class House:
 
     def __exit__(self, kind: type[BaseException] | None, *_: object) -> None:
         self.close()
-        # A test already failing keeps its own error; otherwise a breach is one.
+        # A test already failing keeps its own error; otherwise a lost limit or
+        # a breach is one.
         if kind is None:
+            self.assert_limits_taken()
             self.assert_feed_in_cap_held()
 
     def __repr__(self) -> str:

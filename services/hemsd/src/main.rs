@@ -1123,7 +1123,6 @@ async fn execute(command: Command) -> anyhow::Result<()> {
                 println!("  …and the {days} days before it, for the month");
             }
             let demo = hemsd::demo::Demo::record_with_history(&scenario, usize::from(days))?;
-            println!("  open http://{listen}  — the household page, replaying the day");
             return hemsd::demo::serve(demo, listen).await;
         }
         #[cfg(feature = "house")]

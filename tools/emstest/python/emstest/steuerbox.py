@@ -20,7 +20,7 @@ from decimal import Decimal
 
 from . import _native, _report
 from .errors import LimitRefused, NoAnswer, NotConnected
-from .house import Seconds, _kw, _seconds
+from .house import House, Seconds, _kw, _seconds
 
 __all__ = ["Acknowledgement", "Event", "Steuerbox"]
 
@@ -94,6 +94,18 @@ class Steuerbox:
             accept_first=accept_first,
         )
         self._open = True
+        self._house: House | None = None
+
+    def watch(self, house: House) -> Steuerbox:
+        """Record each limit the HEMS acknowledges on ``house``.
+
+        The household then fails the test with :class:`LostLimit` when its
+        import stays above an acknowledged limit past the response time: an
+        acknowledgement says the HEMS heard, the meter says whether a device
+        followed.
+        """
+        self._house = house
+        return self
 
     @property
     def ski(self) -> str:
@@ -199,6 +211,8 @@ class Steuerbox:
         kind, active, written, span, error, held_by = self._native.limit(watts, duration, seconds)
         after = time.monotonic() - sent
         if kind == "accepted":
+            if self._house is not None:
+                self._house.limit_import(written / 1000 if active else None, lasts=span)
             return Acknowledgement(active, written / 1000, span, round(after, 3))
         if kind == "held":
             raise ValueError(

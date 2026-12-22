@@ -124,7 +124,12 @@ impl HeatMeter {
                     heard: Heard::Garbled | Heard::Unexpected,
                 },
             ) => ReadError::Frame,
-            Some(Outcome::LimitReached | Outcome::Complete) => ReadError::Register,
+            // `Undetermined` delivered telegrams that do not show whether more follow:
+            // an encrypted page, a fragment or an application error. This driver reads
+            // only unencrypted, unfragmented heat registers, so it is a register problem.
+            Some(Outcome::LimitReached | Outcome::Complete | Outcome::Undetermined) => {
+                ReadError::Register
+            }
             Some(Outcome::NoReply {
                 heard: Heard::Nothing,
             })

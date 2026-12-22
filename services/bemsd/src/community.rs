@@ -289,7 +289,7 @@ fn render(v: &Reading, selection: &Selection, viewer: Viewer) -> String {
         "Mitglied"
     };
     let mut text = format!(
-        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><title>Gemeinschaftsstrom · {role}</title><main><p class="cap">Simulierte Gemeinschaft · {role}</p><h1>Gemeinschaftsstrom</h1><h2 id="intervall" tabindex="-1">{}</h2><p>{}</p>"#,
+        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/stack.css"><link rel="stylesheet" href="/ems.css"><link rel="stylesheet" href="/app.css"><title>Gemeinschaftsstrom · {role}</title><main><p class="cap">Simulierte Gemeinschaft · {role}</p><h1>Gemeinschaftsstrom</h1><h2 id="intervall" tabindex="-1">{}</h2><p>{}</p>"#,
         v.period, v.status
     );
     if let Some(s) = &v.coordinator {

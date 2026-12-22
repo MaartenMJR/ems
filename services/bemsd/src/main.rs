@@ -1,3 +1,4 @@
+mod building;
 mod charging;
 mod comfort;
 mod community;
@@ -16,6 +17,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Run a Mietshaus day under a § 14a instruction and print every limit each
+    /// device received.
+    Building {
+        /// The day as one JSON document, for a machine to read.
+        #[arg(long)]
+        json: bool,
+    },
     /// Replay a synthetic community allocation for one authenticated viewer.
     Community {
         #[arg(long, value_enum, default_value_t = community::Viewer::MemberA)]
@@ -33,6 +41,11 @@ enum Command {
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
+        Command::Building { json } => {
+            let day = building::run().await?;
+            print!("{}", building::render(&day, json)?);
+            Ok(())
+        }
         Command::Community { viewer, listen } => {
             ems_service::edge::serve_demo(community::router(viewer), listen).await
         }

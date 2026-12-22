@@ -16,7 +16,7 @@ use eebus::runtime::{Hub, HubEvent, Node, TrustStore, TrustedPeer};
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
 use eebus::tls::ShipTls;
 use eebus::usecases::limitation::{
-    self, EnergyGuardActor, Failsafe, FailsafeValue, GuardEvent, LimitWrite,
+    self, Direction, EnergyGuardActor, FailsafeValue, FailsafeValues, GuardEvent, LimitWrite,
 };
 use eebus::usecases::lpc;
 use ems_core::prelude::{AssetId, Power};
@@ -59,8 +59,16 @@ fn household() -> (Arc<Mutex<Registry>>, DriverId, AssetId, hemsd::Household) {
     (Arc::new(Mutex::new(registry)), driver, asset, household)
 }
 
-/// The network operator's box: an Energy Guard on a `GridGuard` entity.
+/// The network operator's box: an Energy Guard on a `GridGuard` entity, writing
+/// the household's own declared failsafe values on commissioning.
 fn steuerbox() -> (Engine, EnergyGuardActor) {
+    steuerbox_with(
+        FailsafeValues::new(core::time::Duration::from_secs(2 * 3600)).consumption(10_500),
+    )
+}
+
+/// The same box with the failsafe values `failsafe`.
+fn steuerbox_with(failsafe: FailsafeValues) -> (Engine, EnergyGuardActor) {
     let mut device = LocalDevice::new("n:dso", "Steuerbox-1", DeviceType::ElectricitySupplySystem)
         .expect("a valid device address");
     device
@@ -74,12 +82,8 @@ fn steuerbox() -> (Engine, EnergyGuardActor) {
     let diagnosis = device.address_of(&[1], 2);
     let mut engine = Engine::new(device);
     engine.add_use_case([1], 1, &lpc::ENERGY_GUARD);
-    let actor = EnergyGuardActor::new(
-        lpc::DIRECTION,
-        client,
-        diagnosis,
-        core::time::Duration::ZERO,
-    );
+    let actor = EnergyGuardActor::new(client, diagnosis, failsafe, core::time::Duration::ZERO)
+        .expect("in-range failsafe values");
     (engine, actor)
 }
 
@@ -173,10 +177,12 @@ async fn a_steuerbox_over_tls_reduces_a_running_household() {
                 let remote = hub.engine().peer(&device).expect("the peer just heard");
                 let peer = limitation::locate(remote, lpc::DIRECTION)
                     .expect("the household plays the Controllable System");
-                guard.attach(hub.engine_mut(), peer, now);
+                guard
+                    .attach(hub.engine_mut(), peer, now)
+                    .expect("the guard serves consumption");
                 if let Some(limit) = required.take() {
                     guard
-                        .require(&device, Some(limit))
+                        .require(&device, Direction::Consumption, Some(limit))
                         .expect("a finite, non-negative limit");
                 }
             }
@@ -528,7 +534,9 @@ async fn a_failsafe_the_operator_writes_survives_the_next_power_cut() {
     const WRITTEN_W: f64 = 7_000.0;
     const WRITTEN_FOR: core::time::Duration = core::time::Duration::from_secs(4 * 3600);
 
-    let (engine, mut guard) = steuerbox();
+    // The box carries them from the start and writes them on commissioning.
+    let (engine, mut guard) =
+        steuerbox_with(FailsafeValues::new(WRITTEN_FOR).consumption(WRITTEN_W));
     let mut hub = Hub::new(guard_node, engine);
     hub.dial(address);
     tokio::time::timeout(std::time::Duration::from_secs(20), async {
@@ -562,13 +570,16 @@ async fn a_failsafe_the_operator_writes_survives_the_next_power_cut() {
                 let remote = hub.engine().peer(&device).expect("the peer just heard");
                 let found = limitation::locate(remote, lpc::DIRECTION)
                     .expect("the household plays the Controllable System");
-                guard.attach(hub.engine_mut(), found, now);
                 guard
-                    .require(&device, Some(LimitWrite::deactivated()))
+                    .attach(hub.engine_mut(), found, now)
+                    .expect("the guard serves consumption");
+                guard
+                    .require(
+                        &device,
+                        Direction::Consumption,
+                        Some(LimitWrite::deactivated()),
+                    )
                     .expect("a deactivation is a valid limit");
-                guard
-                    .require_failsafe(&device, Failsafe::new(WRITTEN_W, WRITTEN_FOR))
-                    .expect("7 kW for four hours is a valid failsafe");
             }
             HubEvent::Spine(event) => {
                 reports.extend(guard.handle_event(hub.engine_mut(), &event, now));

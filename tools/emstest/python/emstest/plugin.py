@@ -100,9 +100,10 @@ def make_house(request: pytest.FixtureRequest) -> Iterator[Callable[..., House]]
     yield make
     for house in made:
         house.close()
-    # A household with a feed-in cap fails its test on any step past it, as
-    # a `with House(...)` block does.
+    # A lost limit, or a step past the feed-in cap, fails the test, as a
+    # `with House(...)` block does.
     for house in made:
+        house.assert_limits_taken()
         house.assert_feed_in_cap_held()
 
 

@@ -1,6 +1,6 @@
 +++
 title = "Testing with emstest"
-description = "emstest tests any home energy manager from pytest: a simulated SunSpec household over Modbus TCP and a § 14a Steuerbox sending EEBUS LPC limits, with § 9 feed-in caps judged on every step."
+description = "emstest tests any home energy manager from pytest: a simulated SunSpec household and an EEBUS § 14a Steuerbox, failing a test on a feed-in cap breach or a limit no device took."
 weight = 13
 
 [extra]
@@ -139,6 +139,28 @@ HemsError: grid export went past the 4.00 kW feed-in cap in 23 step(s), 1 run(s)
   readings: …
 ```
 
+## A lost limit is a failure
+
+A HEMS that acknowledges a limit and then lets every device run past it has
+lost the curtailment, and a test that only checks the acknowledgement passes.
+`box.watch(house)` records each limit the HEMS acknowledges on the household;
+`house.limit_import(4.2)` records one by hand. Once a limit's response time has
+passed (`response=`, 15 s by default, `et.RESPONSE_S`), any reading past it is
+a `LostLimit`, raised where a feed-in breach is: on exit, at teardown, or at
+once with `house.assert_limits_taken()`. A feed-in cap counts too. A limit
+lifted before its response time ends is not judged.
+
+```python
+def test_the_limit_is_taken(make_house, steuerbox):
+    house = make_house(load_kw=6)
+    steuerbox.watch(house).limit(4.2)    # acknowledged is not taken
+    house.wait(60)
+```
+
+```text
+LostLimit: the § 14a limit of 4.2 kW (import) set at 10:00:05 was not taken within 15 s: 6.00 kW at 10:00:21
+```
+
 ## The Steuerbox API
 
 ```python
@@ -146,6 +168,7 @@ box = et.Steuerbox(trust="<HEMS SKI>")
 box.connect("192.0.2.10:4712")       # or box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)        # Acknowledgement(active=True, kw=4.2, …)
 box.clear()                          # deactivates the limit
+box.watch(house)                     # judge acknowledged limits on the household
 box.failsafe(4.2, duration=7200)     # failsafe values (2–24 h)
 box.silence()                        # heartbeats stop, the connection drops
 box.silence(close=False)             # the connection stays open, and silent

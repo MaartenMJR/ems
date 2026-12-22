@@ -1,14 +1,13 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./stack.css";
 @source "./App.tsx";
 :root {
-	font:
-		100% / 1.5 "Inter",
-		system-ui,
-		sans-serif;
-	color: #172f28;
-	background: #f4f5f1;
 	font-synthesis: none;
+}
+body {
+	font-size: var(--text-title3);
+	line-height: 1.5;
 }
 * {
 	box-sizing: border-box;
@@ -33,12 +32,12 @@ main {
 	flex-wrap: wrap;
 }
 .mast {
-	border-bottom: 1px solid #a4b4a8;
+	border-bottom: 1px solid var(--separator);
 	padding-bottom: 0.8rem;
 }
 .mast b {
 	letter-spacing: -0.07em;
-	font-size: 1.45rem;
+	font-size: var(--text-title1);
 }
 h1,
 h2 {
@@ -47,11 +46,11 @@ h2 {
 	text-wrap: balance;
 }
 h1 {
-	font-size: clamp(2.8rem, 7vw, 4.8rem);
+	font-size: calc(var(--text-large-title) * 1.6);
 	margin: 1.2em 0 0.6em;
 }
 h2 {
-	font-size: clamp(2.4rem, 6vw, 4rem);
+	font-size: var(--text-large-title);
 	margin: 0.65em 0 0.15em;
 }
 label,
@@ -70,32 +69,32 @@ button {
 	border-radius: 0.4rem;
 }
 input {
-	background: #fff;
-	border: 1px solid #779284;
+	background: var(--surface);
+	border: 1px solid var(--separator);
 	flex: 1 1 11rem;
 	min-width: 0;
 }
 button {
-	background: #184d39;
-	color: white;
-	border: 1px solid #184d39;
+	background: var(--accent);
+	color: var(--text-on-accent);
+	border: 1px solid var(--accent);
 	cursor: pointer;
 }
 :focus-visible {
-	outline: 3px solid #955100;
+	outline: 3px solid var(--accent);
 	outline-offset: 3px;
 }
 .receipt {
-	background: #fff;
-	border: 1px solid #afbeb2;
-	border-top: 4px solid #276246;
+	background: var(--surface);
+	border: 1px solid var(--separator);
+	border-top: 4px solid var(--accent);
 	padding: clamp(1rem, 4vw, 2.25rem);
 	border-radius: 0.6rem;
 	overflow-wrap: anywhere;
 }
 .meta {
-	color: #486452;
-	font-size: 0.9rem;
+	color: var(--text-2);
+	font-size: var(--text-body);
 }
 .facts,
 .readings {
@@ -107,7 +106,7 @@ button {
 	margin: 1.5rem 0;
 }
 dt {
-	color: #445e4d;
+	color: var(--text-2);
 }
 dd {
 	margin: 0;
@@ -116,10 +115,10 @@ dd {
 meter {
 	width: 100%;
 	height: 1.25rem;
-	accent-color: #276246;
+	accent-color: var(--accent);
 }
 details {
-	border-top: 1px solid #d1dcd3;
+	border-top: 1px solid var(--separator);
 	padding-top: 0.9rem;
 }
 summary {
@@ -130,19 +129,19 @@ summary {
 }
 .download {
 	background: transparent;
-	color: #184d39;
+	color: var(--accent);
 	margin-top: 1rem;
 }
 
 .journal {
-	background: #fff;
-	border: 1px solid #afbeb2;
+	background: var(--surface);
+	border: 1px solid var(--separator);
 	border-radius: 0.6rem;
 	padding: clamp(1rem, 4vw, 2rem);
 	margin-bottom: 1.5rem;
 }
 .journal h2 {
-	font-size: 2rem;
+	font-size: var(--text-large-title);
 	margin: 0;
 }
 .bars {
@@ -151,7 +150,7 @@ summary {
 	height: 6rem;
 	background: repeating-linear-gradient(
 		0deg,
-		#dce8df 0 1px,
+		var(--separator) 0 1px,
 		transparent 1px 25%
 	);
 }
@@ -163,20 +162,20 @@ select {
 table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: clamp(0.72rem, 2vw, 0.95rem);
+	font-size: var(--text-callout);
 	font-variant-numeric: tabular-nums;
 }
 td,
 th {
 	padding: 0.4rem 0.1rem;
 	text-align: right;
-	border-bottom: 1px solid #d6dfda;
+	border-bottom: 1px solid var(--separator);
 }
 th:first-child {
 	text-align: left;
 }
 a {
-	color: #184d39;
+	color: var(--accent);
 }
 
 .metrics {
@@ -186,7 +185,7 @@ a {
 	border: 0;
 	padding: 4px;
 	border-radius: 0.65rem;
-	background: #edf2ed;
+	background: var(--fill);
 	margin: 1.2rem 0;
 }
 .metrics label {
@@ -210,19 +209,19 @@ a {
 	min-height: 44px;
 	padding: 0.2rem 0.4rem;
 	border-radius: 0.4rem;
-	font-size: 0.9rem;
+	font-size: var(--text-body);
 }
 .metrics input:checked + span {
-	background: #204d3b;
-	color: white;
+	background: var(--accent);
+	color: var(--text-on-accent);
 }
 .metrics input:focus-visible + span {
-	outline: 3px solid #955100;
+	outline: 3px solid var(--accent);
 	outline-offset: 1px;
 }
 .energy-total {
 	display: block;
-	font-size: clamp(2rem, 6vw, 3.4rem);
+	font-size: calc(var(--text-large-title) * 1.3);
 	font-weight: 620;
 	letter-spacing: -0.055em;
 	line-height: 1.15;
@@ -232,8 +231,8 @@ a {
 }
 .plot-limit,
 .axis {
-	font-size: 0.82rem;
-	color: #43594b;
+	font-size: var(--text-callout);
+	color: var(--text-2);
 	font-variant-numeric: tabular-nums;
 }
 .axis {
@@ -260,7 +259,7 @@ a {
 	cursor: crosshair;
 }
 .day-plot:focus-within {
-	outline: 3px solid #955100;
+	outline: 3px solid var(--accent);
 	outline-offset: 2px;
 }
 .day-reading {
@@ -273,8 +272,8 @@ a {
 .journal select {
 	min-height: 44px;
 	padding: 0 0.5rem;
-	background: white;
-	border: 1px solid #a6b8ad;
+	background: var(--surface);
+	border: 1px solid var(--separator);
 	border-radius: 0.4rem;
 }
 
@@ -287,10 +286,10 @@ a {
 	text-align: center;
 }
 .day-reading button {
-	font-size: 1.4rem;
+	font-size: var(--text-title1);
 	line-height: 1;
-	background: #edf2ed;
-	color: #164d39;
+	background: var(--fill);
+	color: var(--accent);
 	border: 0;
 	min-width: 44px;
 	min-height: 44px;
@@ -308,38 +307,38 @@ a {
 }
 .history-shortcuts button {
 	min-height: 44px;
-	background: #edf2ed;
-	color: #164d39;
-	border: 1px solid #a6b8ad;
+	background: var(--fill);
+	color: var(--accent);
+	border: 1px solid var(--separator);
 }
 
 .home-banner {
-	@apply grid gap-6 rounded-3xl bg-emerald-950 px-5 py-6 sm:px-8 text-emerald-50 mb-6;
+	@apply grid gap-6 rounded-3xl bg-surface border border-separator px-5 py-6 sm:px-8 text-text mb-6;
 }
 .home-banner .mast {
-	@apply border-emerald-800 pb-4;
+	@apply border-separator pb-4;
 }
 .home-banner .mast b {
-	@apply text-lime-200;
+	@apply text-accent;
 }
 .home-banner a {
-	@apply text-emerald-100;
+	@apply text-accent;
 }
 .home-banner h1 {
 	@apply m-0 text-4xl sm:text-6xl tracking-tight;
 }
 .home-banner button {
-	@apply border-0 rounded-full bg-lime-200 text-emerald-950 px-5 min-h-11 font-semibold;
+	@apply border-0 rounded-full bg-accent text-text-on-accent px-5 min-h-11 font-semibold;
 }
 .journal,
 .receipt {
-	@apply rounded-2xl border-stone-200 shadow-sm min-w-0;
+	@apply rounded-2xl border-separator shadow-sm min-w-0;
 }
 .receipt {
-	@apply border-t-4 border-t-amber-600;
+	@apply border-t-4 border-t-soon;
 }
 main .energy-total {
-	@apply font-semibold tracking-tight text-emerald-900;
+	@apply font-semibold tracking-tight text-accent;
 }
 .portal-panels {
 	@apply grid items-start gap-4 lg:gap-6;

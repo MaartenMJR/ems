@@ -14,7 +14,7 @@ Das ems-Gateway steuert einen Standort mit drei Komponenten auf drei Zeitskalen.
 | Daemon | Rolle |
 |---|---|
 | `hemsd` | Betreibt ein Haushalts-Gateway. |
-| `bemsd` | Spielt die Übergabe eines Gebäudebetreibers und die Zuteilungen einer Energiegemeinschaft nach. |
+| `bemsd` | Steuert ein Mietshaus unter einer § 14a-Grenze über OCPP und spielt die Übergabe eines Gebäudebetreibers und die Zuteilungen einer Energiegemeinschaft nach. |
 | `cemsd` | Erfasst ein in Betrieb genommenes OPC-UA-Bezugsregister, gleicht es mit unabhängigen Abschlüssen ab und spielt industrielle Lastspitzen-Entscheidungen nach. |
 
 Die Demos für Gebäude und Industrie nutzen synthetische Messwerte. [Die Demos starten](@/docs/getting-started.de.md)

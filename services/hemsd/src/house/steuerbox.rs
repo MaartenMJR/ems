@@ -14,7 +14,9 @@ use eebus::model::{DeviceType, EntityType};
 use eebus::runtime::{Hub, HubEvent, Node, TrustStore};
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
 use eebus::tls::ShipTls;
-use eebus::usecases::limitation::{self, EnergyGuardActor, GuardEvent, LimitWrite};
+use eebus::usecases::limitation::{
+    self, Direction, EnergyGuardActor, FailsafeValues, GuardEvent, LimitWrite,
+};
 use eebus::usecases::lpc;
 use flexibility::Limit;
 use flexibility::jiff::Timestamp;
@@ -96,6 +98,13 @@ pub fn identity(path: Option<&std::path::Path>) -> anyhow::Result<Identity> {
     }
 }
 
+/// The failsafe values the box writes to the household on commissioning: the
+/// § 14a minimum of one controllable device `[BK6-22-300 A1 4.5.2]` for the
+/// shortest Failsafe Duration Minimum LPC allows `[LPC-922]`.
+fn failsafe() -> FailsafeValues {
+    FailsafeValues::new(core::time::Duration::from_hours(2)).consumption(4_200)
+}
+
 fn guard() -> (Engine, EnergyGuardActor) {
     let mut device = LocalDevice::new(
         "n:hems-house",
@@ -114,12 +123,8 @@ fn guard() -> (Engine, EnergyGuardActor) {
     let diagnosis = device.address_of(&[1], 2);
     let mut engine = Engine::new(device);
     engine.add_use_case([1], 1, &lpc::ENERGY_GUARD);
-    let actor = EnergyGuardActor::new(
-        lpc::DIRECTION,
-        client,
-        diagnosis,
-        core::time::Duration::ZERO,
-    );
+    let actor = EnergyGuardActor::new(client, diagnosis, failsafe(), core::time::Duration::ZERO)
+        .expect("the house's failsafe values are in range");
     (engine, actor)
 }
 
@@ -204,9 +209,13 @@ pub(super) async fn run(
                     .peer(&device)
                     .and_then(|remote| limitation::locate(remote, lpc::DIRECTION))
                 {
-                    guard.attach(hub.engine_mut(), peer, now);
-                    attached = Some(device);
-                    written = None;
+                    match guard.attach(hub.engine_mut(), peer, now) {
+                        Ok(()) => {
+                            attached = Some(device);
+                            written = None;
+                        }
+                        Err(error) => tracing::warn!(%error, "the Steuerbox cannot serve the peer"),
+                    }
                 }
             }
             HubEvent::Spine(event) => {
@@ -221,7 +230,7 @@ pub(super) async fn run(
         if let Some(device) = &attached
             && written != Some(limit.is_active)
         {
-            match guard.require(device, Some(limit)) {
+            match guard.require(device, Direction::Consumption, Some(limit)) {
                 Ok(()) => written = Some(limit.is_active),
                 Err(error) => tracing::warn!(%error, "the Steuerbox refused its own limit"),
             }

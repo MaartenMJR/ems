@@ -1,0 +1,23 @@
+/* ems.css: the platform's own tokens, served after stack.css. The only stylesheet
+   in ems that may hold a raw colour (`cargo xtask check-design`). It adds tokens;
+   it never redefines one of the stack's. */
+@layer theme {
+  :root {
+    /* The network operator: a § 14a reduction, a cited rule, the Steuerbox. */
+    --operator: light-dark(#4b49c8, #9b99ff);
+    --operator-fill: light-dark(rgb(75 73 200 / 0.12), rgb(155 153 255 / 0.2));
+    /* A cheap window in the tariff. */
+    --cheap: light-dark(#1d7a35, #30d158);
+    --cheap-fill: light-dark(rgb(29 122 53 / 0.16), rgb(48 209 88 / 0.2));
+    /* What stays white in both schemes: a QR code's paper and a switch's knob. */
+    --paper: #ffffff;
+    --shadow: rgb(0 0 0 / 0.2);
+    --font-rounded: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  }
+  @media (prefers-contrast: more) {
+    :root {
+      --operator: light-dark(#2f2d9e, #cfceff);
+      --cheap: light-dark(#0f5a24, #8ff0a0);
+    }
+  }
+}

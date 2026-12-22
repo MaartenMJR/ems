@@ -37,6 +37,8 @@ The reduction limits the grid draw attributable to controllable devices (*netzwi
 
 The guard counts a battery discharge only when it is measured, sustained and consistent with the command for this tick. An unavailable controllable device may still be drawing power, so the guard reserves its possible draw and marks the assumption. An unmeasured load never creates export headroom. Fuses, phase limits and feed-in caps apply throughout. [Guard and shared limits](@/docs/architecture.md#two-kinds-of-limit-and-the-difference-matters).
 
+The guard checks every limit against the meters, never against what the plan believes the house is doing. A planner working from a wrong observation can ask for anything; the commands still hold the § 14a ceiling and the feed-in cap at the measured connection point. A checker that reads the planner's own state approves the planner's mistakes ([Agreement Is Not Assurance, arXiv 2611.15363](https://arxiv.org/abs/2611.15363)), so `cargo xtask check-guard-inputs` fails the build when the guard names a plan, a forecast or advice.
+
 ## The EEBUS limitation machine
 
 The network operator's limit reaches the house through a Steuerbox, the control box installed with the smart meter, which talks to the gateway over EEBUS. The gateway follows the EEBUS limitation of power consumption (LPC) state machine, and the guard applies the limit of the current state:
@@ -50,6 +52,8 @@ The network operator's limit reaches the house through a Steuerbox, the control 
 | `unlimited/autonomous` | Out of contact long enough that the failsafe was released |
 
 A device that restarts during a grid emergency comes back restrained, not at full power. When the Steuerbox's heartbeat stops, the failsafe value applies; only after the minimum failsafe duration does continued loss of contact lead to autonomous operation. Setup shows the heartbeat age, and the evidence record distinguishes receiving a limit from observing the device's response. [Device diagnostics](@/docs/devices.md).
+
+The gateway always holds a failsafe value: `failsafe_kw` from the EEBUS driver settings, or else the site's own § 14a minimum [BK6-22-300 A1 4.5.2], held for `failsafe_hours` (default 2). A duration outside two to 24 hours [LPC-022], or a power that is negative or not a number, stops the start instead of being clamped.
 
 ## § 9 EEG — two caps with different references
 

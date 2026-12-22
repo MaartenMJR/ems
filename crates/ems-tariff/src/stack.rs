@@ -385,8 +385,10 @@ mod tests {
             price_at(&t, Slot::containing(before)),
             price_at(&t, Slot::containing(after)),
         );
-        // KWKG 0,446 → 0,451, § 19 1,559 → 2,027, Offshore 0,941 → 1,143.
-        let published = Decimal::new(5, 3) + Decimal::new(468, 3) + Decimal::new(202, 3);
+        // KWKG 0,446 → 0,451, § 19 1,559 → 2,027, Offshore 0,941 → 1,143, and
+        // the Stromsteuer 2,05 → 0,1 [§ 16 Abs. 2 StromStG].
+        let published =
+            Decimal::new(5, 3) + Decimal::new(468, 3) + Decimal::new(202, 3) - Decimal::new(195, 2);
         assert_eq!(new.levies_ct - old.levies_ct, published);
         assert_eq!(
             new.import_ct - old.import_ct,

@@ -111,9 +111,9 @@ dependencies = [
 
 [[package]]
 name = "bnum"
-version = "0.12.1"
+version = "0.14.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f781dba93de3a5ef6dc5b17c9958b208f6f3f021623b360fb605ea51ce443f10"
+checksum = "b1b08cb4ecbb540b940016b0a0f35b7e48ab0cc372ab88150c351de4cc469959"
 
 [[package]]
 name = "borsh"
@@ -307,9 +307,9 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "eebus"
-version = "0.18.0"
+version = "0.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5feeea86156e5836cab7318307118f418a0ccfdee8ec24077d88a43a77e0973"
+checksum = "6954e6b380bafd48c859697a4948fe8f992b8c866cb9c1ffa4d95d0642f80097"
 dependencies = [
  "futures-util",
  "pem",
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "ems-core"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "metering",
  "serde",
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "ems-drv"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "ems-core",
  "modbus-kit",
@@ -351,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "ems-sim"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "ems-core",
  "time",
@@ -359,7 +359,7 @@ dependencies = [
 
 [[package]]
 name = "emstest-native"
-version = "0.20.0"
+version = "0.21.0"
 dependencies = [
  "eebus",
  "ems-core",
@@ -601,9 +601,9 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "metering"
-version = "0.36.0"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1d78c275ffb5740c4bd2b8af1b0cc907e2b595cf525c24fa45e7bbe858e4674"
+checksum = "efb2e953b7bcd8f68802b6efd3fded8d973130501d49ed5d9a9e558ee7060c82"
 dependencies = [
  "bnum",
  "jiff",

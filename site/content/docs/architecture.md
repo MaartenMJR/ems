@@ -14,7 +14,7 @@ The ems gateway controls a site with three components on three timescales. The *
 | Daemon | Role |
 |---|---|
 | `hemsd` | Operates a household gateway. |
-| `bemsd` | Replays a building operator's handover and energy-community allocations. |
+| `bemsd` | Runs a rented building under a § 14a limit over OCPP, and replays a building operator's handover and energy-community allocations. |
 | `cemsd` | Captures a commissioned OPC UA import register, reconciles it with independent closes and replays industrial peak decisions. |
 
 The building and industrial demos use synthetic measurements. [Run the demos](@/docs/getting-started.md)

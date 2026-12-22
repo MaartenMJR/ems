@@ -635,6 +635,7 @@ pub async fn run(
                 ems_service::edge::file(crate::ui::APP_CSS, "text/css; charset=utf-8")
             }),
         )
+        .merge(ems_service::edge::stack())
         .layer(axum::middleware::from_fn(super::problem::as_problem));
     let health = ems_service::Health::new();
     health.bad("commissioning", "waiting for the first confirmed meter");

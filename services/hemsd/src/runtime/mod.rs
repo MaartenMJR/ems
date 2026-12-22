@@ -690,6 +690,28 @@ fn register_map(
     Ok(Box::new(driver))
 }
 
+/// The failsafe power a box holds before any operator writes one: the
+/// configured value, or else the household's own § 14a minimum.
+/// `[A1 4.5.2]`'s minimum grows with the number of controllable devices, so a
+/// vendor's flat 4,2 kW on a household owed 10,5 kW gives away six kilowatts
+/// nobody asked it to.
+fn configured_failsafe(
+    configured_kw: Option<f64>,
+    site: &Site,
+    now: time::OffsetDateTime,
+) -> Power {
+    configured_kw.map_or_else(
+        || {
+            ems_grid::para14a::minimum_power(
+                &ems_grid::classify_at(&site.assets, now),
+                ems_grid::para14a::ControlMode::Ems,
+            )
+            .max(ems_grid::para14a::MINDESTLEISTUNG)
+        },
+        Power::from_kw,
+    )
+}
+
 /// The failsafe a Controllable System comes up holding.
 ///
 /// What the operator wrote wins over what the file says, because `[LPC-021]`
@@ -775,20 +797,26 @@ fn build_driver(
         ))),
         DriverSettings::Sunspec(s) => Ok(Box::new(sunspec_driver(s, site, &asset(&s.asset)?)?)),
         DriverSettings::EebusLpc(s) => {
-            // The household's own § 14a minimum where none is configured.
-            // `[A1 4.5.2]`'s minimum grows with the number of controllable
-            // devices, so a vendor's flat 4,2 kW on a household owed 10,5 kW
-            // gives away six kilowatts nobody asked it to.
-            let configured = s.failsafe_kw.map_or_else(
-                || {
-                    ems_grid::para14a::minimum_power(
-                        &ems_grid::classify_at(&site.assets, now),
-                        ems_grid::para14a::ControlMode::Ems,
-                    )
-                    .max(ems_grid::para14a::MINDESTLEISTUNG)
-                },
-                Power::from_kw,
-            );
+            // A failsafe nobody can hold is refused, not clamped: a NaN would
+            // become 0 W and a 30-hour duration 24 h `[LPC-022]`, both silently.
+            if let Some(kw) = s.failsafe_kw
+                && !(kw.is_finite() && kw >= 0.0)
+            {
+                return Err(StartError::Driver {
+                    asset: s.asset.clone(),
+                    detail: format!("failsafe_kw = {kw} is not a power of 0 kW or more"),
+                });
+            }
+            if !(2..=24).contains(&s.failsafe_hours) {
+                return Err(StartError::Driver {
+                    asset: s.asset.clone(),
+                    detail: format!(
+                        "failsafe_hours = {} is outside the two to twenty-four hours LPC allows",
+                        s.failsafe_hours
+                    ),
+                });
+            }
+            let configured = configured_failsafe(s.failsafe_kw, site, now);
             let (failsafe, failsafe_for) = failsafe_in_force(
                 kept,
                 configured,
@@ -1901,6 +1929,64 @@ mod physics_tests {
         assert!(
             ((3.0 + 3.0) * cop - small - 3.0 * (cop - 1.0)).abs() < 1e-9,
             "the difference is exactly (COP − 1) × the rod"
+        );
+    }
+}
+
+#[cfg(test)]
+mod failsafe_settings_tests {
+    use super::*;
+    use crate::config::EebusSettings;
+
+    fn lpc(failsafe_kw: Option<f64>, failsafe_hours: u64) -> Result<(), StartError> {
+        let household = Household::build(&crate::site::HouseholdConfig::default())
+            .expect("the reference household");
+        let settings = DriverSettings::EebusLpc(EebusSettings {
+            asset: "netzanschluss".into(),
+            failsafe_kw,
+            failsafe_hours,
+            spine_vendor: None,
+            spine_unique: None,
+        });
+        build_driver(
+            &settings,
+            &household.site,
+            None,
+            time::OffsetDateTime::now_utc(),
+        )
+        .map(|_| ())
+    }
+
+    #[test]
+    fn a_failsafe_nobody_can_hold_stops_the_start() {
+        for (kw, hours) in [(Some(f64::NAN), 2), (Some(-1.0), 2), (None, 1), (None, 25)] {
+            let refused = lpc(kw, hours).expect_err("refused, not clamped");
+            let StartError::Driver { detail, .. } = refused else {
+                panic!("a driver error");
+            };
+            assert!(detail.contains("failsafe_"), "{detail}");
+        }
+    }
+
+    #[test]
+    fn a_derived_or_configured_failsafe_starts() {
+        assert!(lpc(None, 2).is_ok(), "the site's own minimum");
+        assert!(lpc(Some(4.2), 24).is_ok());
+    }
+
+    #[test]
+    fn without_a_configured_value_the_failsafe_is_the_sites_own_minimum() {
+        let household = Household::build(&crate::site::HouseholdConfig::default())
+            .expect("the reference household");
+        let now = time::OffsetDateTime::now_utc();
+        // Three controllable devices: 4,2 kW + 2 × 0,75 × 4,2 kW [BK6-22-300 A1 4.5.2].
+        assert_eq!(
+            configured_failsafe(None, &household.site, now),
+            Power::from_kw(10.5)
+        );
+        assert_eq!(
+            configured_failsafe(Some(6.0), &household.site, now),
+            Power::from_kw(6.0)
         );
     }
 }

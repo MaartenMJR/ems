@@ -2,12 +2,17 @@
 
 Building energy management on a shared grid connection, shown on synthetic data. bemsd replays what a building operator needs to check when charging stations, heating and an energy-sharing community draw on one connection: whether a requested reduction was delivered, how much capacity heating keeps, and how a community's generation is allocated.
 
-bemsd is a demonstration. It serves read-only replays on loopback and controls no device.
+bemsd is a demonstration on loopback: its replays are read-only, and the building day commands simulated devices only.
 
 ```sh
+cargo run -p bemsd -- building                     # a Mietshaus under a § 14a instruction
 cargo run -p bemsd -- demo                         # charging and heating, port 8081
 cargo run -p bemsd -- community --viewer member-a  # community allocation, port 8083
 ```
+
+## Control a rented building
+
+`building` runs a Mietshaus day: a heat pump, six tenants' wallboxes over OCPP 1.6J and a 30 kWp roof behind one 63 A connection. From 18:00 to 20:00 the network operator dims the connection to the EMS minimum for its devices, 18.06 kW `[BK6-22-300 A1 4.5.2]`, and the household guard splits it each minute. A wallbox runs at 6 A or not at all, the tenancy agreement's priority decides who waits, and a station that does not confirm its charging profile is counted at its nameplate. The journal lists every limit each device received, by device id, with time, value, reason and confirmation; `--json` prints the day as one document.
 
 ## Replay a charging reduction
 

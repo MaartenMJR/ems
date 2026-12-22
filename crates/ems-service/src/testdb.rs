@@ -237,14 +237,17 @@ fn ensure_container() -> Result<(), String> {
         .output()
     {
         Ok(out) if is_running(&out.stdout) => return Ok(()),
-        // Anything else — absent, exited, `dead` — is removed and replaced.
-        // `--rm` means a *stopped* container is already gone, so this is the
-        // crashed and the wedged case.
-        Ok(_) => {
+        // Exited or `dead` is removed and replaced. **Absent is left alone**:
+        // another test process may create the container between this inspect
+        // and a `docker rm -f`, which would then remove a server in the middle
+        // of its start — the first run on a machine without the image, when
+        // every process waits on the same pull, lost twenty tests that way.
+        Ok(out) if is_stale(&out.stdout) => {
             let _ = Command::new("docker")
                 .args(["rm", "-f", CONTAINER])
                 .output();
         }
+        Ok(_) => {}
         Err(e) => {
             return Err(format!(
                 "`docker` could not be run ({e}). The fleet daemons deploy on \
@@ -296,7 +299,7 @@ fn ensure_container() -> Result<(), String> {
         // `docker rm -f` refuses to delete and that nothing can connect to. Both
         // arrive here with the same message, so the status is what separates
         // them.
-        if stderr.contains("already in use") && !container_is_running() {
+        if stderr.contains("already in use") && !starts_within(Duration::from_secs(30)) {
             return Err(format!(
                 "the name `{CONTAINER}` is held by a container that is not \
                  running and could not be removed. Docker itself is wedged — \
@@ -323,6 +326,26 @@ fn ensure_container() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Whether the shared container is up, or comes up within `grace`: the one
+/// another process just created may still be between `created` and `running`.
+fn starts_within(grace: Duration) -> bool {
+    let deadline = Instant::now() + grace;
+    loop {
+        if container_is_running() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// An exited or `dead` container: one to remove, never one to wait for.
+fn is_stale(stdout: &[u8]) -> bool {
+    matches!(String::from_utf8_lossy(stdout).trim(), "exited" | "dead")
 }
 
 /// Whether the shared container is up right now.

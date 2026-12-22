@@ -225,6 +225,10 @@ impl Local {
                     .settings
                     .as_ref()
                     .is_some_and(|s| s.tariff.levies.paragraph_19_strom_nev.is_some()),
+                own_stromsteuer: self
+                    .settings
+                    .as_ref()
+                    .is_some_and(|s| s.tariff.levies.stromsteuer.is_some()),
                 status: &status,
                 plan: plan.as_ref(),
                 prices: prices.as_ref(),

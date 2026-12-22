@@ -31,7 +31,7 @@ use std::str::FromStr as _;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use eebus::ship::Ski;
-use eebus::usecases::limitation::{Failsafe, FailsafeValue, Hold, LimitWrite};
+use eebus::usecases::limitation::{Failsafe, FailsafeValue, FailsafeValues, Hold, LimitWrite};
 use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use time::{Duration, OffsetDateTime};
@@ -567,7 +567,8 @@ impl NativeSteuerbox {
         // `eebus` states the rule (a limit ≥ 0, two to twenty-four hours) and
         // its reason; it is refused here, before anything is sent.
         let wanted = Failsafe::new(watts, std::time::Duration::from_secs_f64(duration));
-        wanted
+        FailsafeValues::new(wanted.duration_minimum)
+            .consumption(wanted.limit)
             .check()
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
         let (reply, answer) = oneshot::channel();

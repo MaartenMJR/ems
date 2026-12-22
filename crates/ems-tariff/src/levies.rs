@@ -17,7 +17,7 @@ use rust_decimal::Decimal;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Levies {
-    /// Stromsteuer (§ 3 StromStG).
+    /// Stromsteuer (§ 3 StromStG; for 2027 only, § 16 Abs. 2 StromStG).
     #[cfg_attr(feature = "serde", serde(with = "rust_decimal::serde::str"))]
     pub stromsteuer: Decimal,
     /// KWKG-Umlage.
@@ -87,6 +87,14 @@ impl Levies {
         surcharge.reservation.map(|_| surcharge.value)
     }
 
+    /// The Stromsteuer of `year`, where the law setting it is passed but not
+    /// yet promulgated.
+    #[must_use]
+    pub fn reserved_stromsteuer(year: i32) -> Option<Decimal> {
+        let tax = abgaben::electricity_tax(year, ElectricityUse::Ordinary).ok()?;
+        tax.reservation.map(|_| tax.value)
+    }
+
     /// The figures to use in `year`, and the year they were published for:
     /// that year's, else the last published before it, else the first there
     /// are. A caller that gets a different year back is running on figures
@@ -126,20 +134,23 @@ mod tests {
     fn the_published_figures_arrive_from_abgaben() {
         // Transcribed here from the publications, so a slip upstream has to
         // be made twice to go unnoticed.
+        // The 2027 Stromsteuer is the EU minimum of § 16 Abs. 2 StromStG
+        // (Haushaltsbegleitgesetz 2027), passed and not yet promulgated.
         let published = [
-            (2025, dec!(0.277), dec!(1.558), dec!(0.816)),
-            (2026, dec!(0.446), dec!(1.559), dec!(0.941)),
-            (2027, dec!(0.451), dec!(2.027), dec!(1.143)),
+            (2025, dec!(0.277), dec!(1.558), dec!(0.816), dec!(2.05)),
+            (2026, dec!(0.446), dec!(1.559), dec!(0.941), dec!(2.05)),
+            (2027, dec!(0.451), dec!(2.027), dec!(1.143), dec!(0.1)),
         ];
-        for (year, kwkg, para19, offshore) in published {
+        for (year, kwkg, para19, offshore, stromsteuer) in published {
             let l = Levies::household(year).unwrap();
             assert_eq!(
-                (l.kwkg, l.para19, l.offshore),
-                (kwkg, para19, offshore),
+                (l.kwkg, l.para19, l.offshore, l.stromsteuer),
+                (kwkg, para19, offshore, stromsteuer),
                 "{year}"
             );
-            assert_eq!(l.stromsteuer, dec!(2.05), "{year}");
         }
+        assert_eq!(Levies::reserved_stromsteuer(2026), None);
+        assert_eq!(Levies::reserved_stromsteuer(2027), Some(dec!(0.1)));
         let years: Vec<_> = Levies::published().into_keys().collect();
         assert!(years.windows(2).all(|w| w[1] == w[0] + 1), "{years:?}");
         assert!(years.contains(&2025) && years.contains(&2027));

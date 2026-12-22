@@ -277,7 +277,7 @@ async fn page(
     }
     let h = Handover::replay(selection.case, selection.moment, &recording);
     let mut html = format!(
-        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Westgebäude</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/replay.css"><main class="screen building"><p class="cap">Simuliertes Gebäude · 22. November 2026</p><h1>Westgebäude</h1><h2 id="zeitpunkt" tabindex="-1">{} · {} MEZ</h2><p><strong>{}</strong></p>"#,
+        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{} · Westgebäude</title><link rel="stylesheet" href="/stack.css"><link rel="stylesheet" href="/ems.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/replay.css"><main class="screen building"><p class="cap">Simuliertes Gebäude · 22. November 2026</p><h1>Westgebäude</h1><h2 id="zeitpunkt" tabindex="-1">{} · {} MEZ</h2><p><strong>{}</strong></p>"#,
         h.moment.label(),
         h.moment.label(),
         local_time(h.at),

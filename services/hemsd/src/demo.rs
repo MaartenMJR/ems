@@ -110,6 +110,7 @@ impl Demo {
             &home::Live {
                 site: &self.recording.site,
                 own_para19: false,
+                own_stromsteuer: false,
                 status: &frame.status,
                 plan: frame.plan.map(|i| &self.recording.plans[i]),
                 prices: Some(&self.recording.prices),
@@ -312,6 +313,11 @@ pub fn loopback_only(listen: SocketAddr) -> anyhow::Result<()> {
 pub async fn serve(demo: Demo, listen: SocketAddr) -> anyhow::Result<()> {
     loopback_only(listen)?;
     let listener = tokio::net::TcpListener::bind(listen).await?;
+    // The same line bemsd and cemsd print, so a script can start any of them on port 0.
+    eprintln!(
+        "Open http://{}/ — the household page, replaying the day",
+        listener.local_addr()?
+    );
     axum::serve(listener, demo.router()).await?;
     Ok(())
 }

@@ -125,11 +125,15 @@ house.assert_export_at_most(0, within=15)
 house.feed_in_cap_kw = 5.88  # from now on, every step is judged against it
 house.breaches  # each run of steps past the cap, with its worst export
 house.assert_feed_in_cap_held()
+house.limit_import(4.2)  # a § 14a limit on import, judged after 15 s
+house.assert_limits_taken()  # LostLimit: a limit no device took
 ```
 
 A household with a feed-in cap fails its test on any step past it: a
 `with House(...)` block on exit, a fixture's household at teardown. Every
-physics step counts, not only the recorded seconds.
+physics step counts, not only the recorded seconds. A limit the HEMS
+acknowledged but no device took fails the same way, as `LostLimit`:
+`box.watch(house)` records each acknowledged limit on the household.
 
 Without a setpoint, the battery manages itself like a hybrid inverter: it stores
 the surplus and covers the deficit. A model 704 setpoint takes over and reverts

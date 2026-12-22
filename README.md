@@ -32,7 +32,7 @@ Try the [peak challenge](https://hupe1980.github.io/ems/peak-challenge/) or the 
 | System | What you can try | Local demo |
 |---|---|---|
 | [Household · hemsd](services/hemsd) | A home battery, EV, heat pump and hot water managed within grid limits. | `cargo run -p hemsd -- demo` · [8080](http://127.0.0.1:8080/) |
-| [Building · bemsd](services/bemsd) | A BACnet zone sensor reserving heating capacity, two OCPP stations checked against a KNX feeder meter, and community allocation keys. Synthetic data. | `cargo run -p bemsd -- demo` · [8081](http://127.0.0.1:8081/) |
+| [Building · bemsd](services/bemsd) | A Mietshaus sharing a § 14a limit between a heat pump and six tenants' wallboxes over OCPP, a BACnet zone sensor reserving heating capacity, and community allocation keys. Synthetic data. | `cargo run -p bemsd -- demo` · [8081](http://127.0.0.1:8081/) |
 | [Industrial · cemsd](services/cemsd) | An OPC UA import meter commissioned offline, closed quarters reviewed, battery start times compared and an OpenADR request rehearsed. | `cargo run -p cemsd -- demo` · [8082](http://127.0.0.1:8082/) |
 
 <p align="center">
@@ -87,13 +87,13 @@ Build the documentation site with `just site-build` (Rust via rustup, Node, Pyth
 
 ## ✅ Quality
 
-1 714 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
+1 734 tests. `just ci` runs formatting, Clippy with warnings as errors, a purity
 check that keeps clocks and sockets out of the domain crates, the whole suite,
 the workspace guards, `cargo-deny` and the docs. Workspace guards include:
 
-- `check-citations` — 466 citations across five document families, all 466 of them against an index of primary sources.
+- `check-citations` — 468 citations across five document families, all 468 of them against an index of primary sources.
 - `check-wire` — the 171 quantities and instants, each of which becomes money or evidence, say how they travel.
-- `check-deps-used` — 340 declared dependencies, every one reached from source.
+- `check-deps-used` — 341 declared dependencies, every one reached from source.
 - `check-actions` — every GitHub Action pinned by commit.
 
 Regulatory citations identify a decision, annex and clause, for example `[BK6-22-300 A1 4.5.2]`. The [threat model](THREAT_MODEL.md) describes trust boundaries and deployment assumptions; report vulnerabilities as [SECURITY.md](SECURITY.md) describes.

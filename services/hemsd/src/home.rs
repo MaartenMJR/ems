@@ -1022,10 +1022,11 @@ pub struct Home {
     pub levy_reserved: Option<ReservedLevy>,
 }
 
-/// The Aufschlag für besondere Netznutzung (§ 19 StromNEV) as published under
-/// reservation.
+/// A figure in the prices that its publisher may still change.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ReservedLevy {
+    /// Which figure.
+    pub levy: Reserved,
     /// The year it applies to.
     pub year: i32,
     /// The published figure, net ct/kWh.
@@ -1036,10 +1037,22 @@ pub struct ReservedLevy {
 
 /// The reserved levy in a price from `now` on. A signed price sheet brings its
 /// own figures, so what it prices uses none.
+/// The two figures a price can carry under a reservation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Reserved {
+    /// The Stromsteuer, set by a law that is passed but not yet promulgated.
+    Stromsteuer,
+    /// The Aufschlag für besondere Netznutzung (§ 19 StromNEV), published by
+    /// the grid operators under reservation. Named as `[tariff.levies]` names it.
+    #[serde(rename = "paragraph_19_strom_nev")]
+    Paragraph19StromNev,
+}
+
 fn reserved_levy(
     prices: Option<&ems_tariff::PriceStack>,
     now: time::OffsetDateTime,
-    reserved: impl Fn(i32) -> Option<rust_decimal::Decimal>,
+    reserved: impl Fn(i32) -> Option<(Reserved, rust_decimal::Decimal)>,
 ) -> Option<ReservedLevy> {
     let first = Slot::containing(now);
     prices?
@@ -1048,8 +1061,12 @@ fn reserved_levy(
         .filter(|price| price.slot >= first && price.contract.is_none())
         .find_map(|price| {
             let year = price.slot.local_date().year();
-            let ct_per_kwh = reserved(year)?;
-            Some(ReservedLevy { year, ct_per_kwh })
+            let (levy, ct_per_kwh) = reserved(year)?;
+            Some(ReservedLevy {
+                levy,
+                year,
+                ct_per_kwh,
+            })
         })
 }
 
@@ -1067,6 +1084,8 @@ pub struct Live<'a> {
     pub site: &'a Site,
     /// Whether the configuration states its own § 19 surcharge.
     pub own_para19: bool,
+    /// Whether the configuration states its own Stromsteuer.
+    pub own_stromsteuer: bool,
     /// What the last tick decided and saw.
     pub status: &'a crate::runtime::control::Status,
     /// The plan in force.
@@ -1221,11 +1240,18 @@ pub fn live(input: &Live<'_>, now: time::OffsetDateTime) -> Home {
         https_fingerprint: input.https_fingerprint.clone(),
         roof: status.roof_health.as_ref().map(roof_word),
         levies_year: stale_levies_year(now),
-        levy_reserved: if input.own_para19 {
-            None
-        } else {
-            reserved_levy(input.prices, now, ems_tariff::Levies::reserved_para19)
-        },
+        levy_reserved: reserved_levy(input.prices, now, |year| {
+            let tax = (!input.own_stromsteuer)
+                .then(|| ems_tariff::Levies::reserved_stromsteuer(year))
+                .flatten()
+                .map(|ct| (Reserved::Stromsteuer, ct));
+            tax.or_else(|| {
+                (!input.own_para19)
+                    .then(|| ems_tariff::Levies::reserved_para19(year))
+                    .flatten()
+                    .map(|ct| (Reserved::Paragraph19StromNev, ct))
+            })
+        }),
     }
 }
 
@@ -1534,8 +1560,15 @@ mod tests {
                 horizon,
             )
         };
-        // No published year is reserved today; a reservation on 2027 stands in.
-        let on_2027 = |year| (year == 2027).then(|| rust_decimal::Decimal::new(2_027, 3));
+        // A reservation on 2027 stands in for whichever figure carries one.
+        let on_2027 = |year| {
+            (year == 2027).then(|| {
+                (
+                    Reserved::Paragraph19StromNev,
+                    rust_decimal::Decimal::new(2_027, 3),
+                )
+            })
+        };
         let year = |prices: &ems_tariff::PriceStack, now| {
             reserved_levy(Some(prices), now, on_2027)
                 .map(|levy| (levy.year, levy.ct_per_kwh.to_string()))

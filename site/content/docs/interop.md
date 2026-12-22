@@ -88,6 +88,15 @@ limit ([device guide](@/docs/devices.md#connect-eebus-devices)).
 | connection | ❌ failed | no SHIP session: the TLS handshake fails (no cipher suite in common) |
 <!-- /emstest:interop:jEEBus -->
 
+## Planning benchmark
+
+Interoperability with a control box says nothing about how well a manager
+plans. For that, ems replays the published
+[SMART-HEMS-Benchmark](https://github.com/SMART-HEMS-Benchmark/smart-hems-benchmark)
+houses with `hemsd benchmark`, beside grid-only, self-consumption and
+perfect-foresight rows on the same quarter hours:
+[results and how to reproduce them](@/docs/simulation.md#replay-a-benchmark-scenario).
+
 ## Add a peer
 
 A peer is one class in `emstest.peers` that says how to configure the manager

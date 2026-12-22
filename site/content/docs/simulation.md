@@ -1,6 +1,6 @@
 +++
 title = "Simulation and meter replay"
-description = "Test the ems energy manager without hardware: simulate a household, replay OCPP charging, OpenADR and community shares, and reconcile a shift against its meter."
+description = "Test the ems energy manager without hardware: simulate a household, split a § 14a limit across a rented building's heat pump and wallboxes, and replay OCPP, OpenADR and community shares."
 weight = 12
 
 [extra]
@@ -19,6 +19,7 @@ You can test every part of ems without hardware. Reference days run the real gua
 | Is a hot-water, heating or charging goal met at the meter? | `hemsd thermal-trial`, `winter-day`, `ev-departure` | [Household trials](#check-a-winter-hot-water-target) |
 | How does the planner score on a published benchmark? | `hemsd benchmark` | [Benchmark](#replay-a-benchmark-scenario) |
 | Did a building's chargers follow a reduction? | `cargo run -p bemsd -- demo` | [Building handover](#replay-a-building-handover) |
+| How does a rented building share a § 14a limit? | `cargo run -p bemsd -- building` | [Rented building](#control-a-rented-building) |
 | How do community allocation keys differ? | `cargo run -p bemsd -- community` | [Community](#compare-community-allocations) |
 | Does an industrial register agree with the billing meter? | `cargo run -p cemsd -- reconcile` | [Shift reconciliation](#check-a-shift-against-its-meter) |
 
@@ -332,6 +333,31 @@ With the building demo running, open [Heizreserve](http://127.0.0.1:8081/comfort
 Compare the requested ceiling with the independently received station readings in each case. The 24 kW budget and 6 kW reserve are inputs to this fixture.
 
 In the sensor-fault case, open **KNX-Zähler am Ladeabgang vergleichen**. A separate virtual feeder meter sends signed watts on group `2/1/3` (DPT 14.056) over loopback UDP. All three alternatives use the same 18 kW station total. A 22 kW feeder reading shows a 4 kW excess. A telegram received three seconds before the station deadline is too old to compare: the rehearsal allows 100 W of difference and at most two seconds of receipt age.
+
+## Control a rented building
+
+A Mietshaus has one connection and many devices: here a 9 kW heat pump, six tenants' 11 kW wallboxes over OCPP 1.6J and a 30 kWp roof. Run:
+
+```sh
+cargo run -p bemsd -- building          # the journal, for a person
+cargo run -p bemsd -- building --json   # the day as one JSON document
+```
+
+The network operator dims the connection from 18:00 to 20:00 to the EMS minimum for the building's seven controllable devices, 18.06 kW [BK6-22-300 A1 4.5.2]. The guard that runs every household splits it each minute:
+
+- A wallbox runs at its 6 A floor or not at all. When the budget cannot hold every running wallbox, the tenant priority from the tenancy agreement decides who waits; the heat pump takes what the floors leave.
+- Each wallbox limit goes out as a `ChargePointMaxProfile` in watts to a station admitted by its own password, made for the run.
+- A station that does not confirm its profile is no longer commanded: the guard counts its measured draw, or its nameplate without a reading, before sharing the rest. A reading that is not a number is no reading.
+
+```text
+§ 14a instruction 18:00–20:00: 18.1 kW at the connection, the EMS minimum for its devices; the devices drew at most 18.1 kW
+00:00  wallbox-6      11.0 kW  profile not confirmed: counted at its nameplate
+18:00  waermepumpe     1.5 kW  § 14a EnWG limit
+18:00  wallbox-2       5.6 kW  § 14a EnWG limit
+18:38  wallbox-1       4.5 kW  § 14a EnWG limit
+```
+
+The journal records every limit each device received, with its time, value, reason and whether the device confirmed it. It names devices by id and never tenants. The day runs on a logical clock, so the journal is the same on every run.
 
 ## Compare community allocations
 

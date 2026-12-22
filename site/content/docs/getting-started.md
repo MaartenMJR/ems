@@ -28,6 +28,7 @@ Start a demo and open the local address it prints.
 |---|---|---|---|
 | Home | `cargo run -p hemsd -- demo` | `127.0.0.1:8080` | Open **Plan** and compare two departure goals. |
 | Building | `cargo run -p bemsd -- demo` | `127.0.0.1:8081` | Open the handover and step from the request to the arrival of the last station reading. |
+| Rented building | `cargo run -p bemsd -- building` | terminal | Read 18:00 to 20:00: the § 14a limit shared between the heat pump and six wallboxes, and the station counted at its nameplate. |
 | Energy community | `cargo run -p bemsd -- community --viewer member-a` | `127.0.0.1:8083` | Sign in with the printed login and check your share for the second 02:00 quarter hour of the clock-change night, 25 October 2026. |
 | Industrial site | `cargo run -p cemsd -- demo` | `127.0.0.1:8082` | Compare the battery decision at 02:55 with waiting until 02:57, just before the autumn clock change. |
 

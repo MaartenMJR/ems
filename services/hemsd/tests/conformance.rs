@@ -36,7 +36,9 @@ use eebus::conformance::harness::{
 };
 use eebus::model::{DeviceType, EntityType};
 use eebus::spine::{Engine, LocalDevice, LocalEntity};
-use eebus::usecases::limitation::{self, EnergyGuardActor, GuardEvent, LimitWrite};
+use eebus::usecases::limitation::{
+    self, Direction, EnergyGuardActor, FailsafeValues, GuardEvent, LimitWrite,
+};
 use eebus::usecases::lpc;
 use ems_core::prelude::{AssetId, Power};
 use ems_drv::eebus::{Lpc, Use};
@@ -100,7 +102,9 @@ fn steuerbox() -> (Engine, EnergyGuardActor) {
     let diagnosis = device.address_of(&[1], 2);
     let mut engine = Engine::new(device);
     engine.add_use_case([1], 1, &lpc::ENERGY_GUARD);
-    let actor = EnergyGuardActor::new(lpc::DIRECTION, client, diagnosis, StdDuration::ZERO);
+    let failsafe = FailsafeValues::new(DECLARED_FAILSAFE_FOR).consumption(DECLARED_FAILSAFE_W);
+    let actor = EnergyGuardActor::new(client, diagnosis, failsafe, StdDuration::ZERO)
+        .expect("the declared failsafe values are in range");
     (engine, actor)
 }
 
@@ -205,7 +209,9 @@ impl Wire {
             let reports = self
                 .guard
                 .handle_event(&mut self.guard_engine, &event, mono);
-            if matches!(reports, Some(GuardEvent::LimitAccepted { .. }))
+            if reports
+                .iter()
+                .any(|r| matches!(r, GuardEvent::LimitAccepted { .. }))
                 && self.accepted_at.is_none()
             {
                 self.accepted_at = Some(seconds);
@@ -218,7 +224,9 @@ impl Wire {
                 .peers()
                 .find_map(|remote| limitation::locate(remote, lpc::DIRECTION));
             if let Some(peer) = located {
-                self.guard.attach(&mut self.guard_engine, peer, mono);
+                self.guard
+                    .attach(&mut self.guard_engine, peer, mono)
+                    .expect("the guard serves consumption");
                 self.attached = true;
                 self.attached_at = Some(seconds);
             }
@@ -254,7 +262,7 @@ impl Wire {
             .device
             .clone();
         self.guard
-            .require(&device, Some(limit))
+            .require(&device, Direction::Consumption, Some(limit))
             .expect("a finite, non-negative limit");
         for turn in 0..3 {
             self.advance_to(seconds + turn);

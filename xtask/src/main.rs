@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
+mod design;
+mod guard_inputs;
+
 fn main() -> Result<()> {
     let root = workspace_root()?;
     match std::env::args().nth(1).as_deref() {
@@ -24,6 +27,8 @@ fn main() -> Result<()> {
         Some("check-deps-used") => check_deps_used(&root).map(drop),
         Some("check-actions") => check_actions(&root),
         Some("check-api") => check_api(&root, std::env::args().any(|a| a == "--write")),
+        Some("check-design") => design::check_design(&root),
+        Some("check-guard-inputs") => guard_inputs::check_guard_inputs(&root),
         Some("check-all") => {
             check_citations(&root)?;
             check_actions(&root)?;
@@ -36,6 +41,8 @@ fn main() -> Result<()> {
             check_deps_used(&root)?;
             check_notes(&root)?;
             check_api(&root, false)?;
+            design::check_design(&root)?;
+            guard_inputs::check_guard_inputs(&root)?;
             check_stats(&root)
         }
         Some("help" | "--help" | "-h") | None => {
@@ -67,6 +74,8 @@ cargo xtask <task>
   check-actions     Verify workflow action pins.
   check-api         Compare the OpenAPI contract and API guide with the router.
                     Use --write to update both generated copies.
+  check-design      Check the stack design copies and that own styles use its tokens.
+  check-guard-inputs  Check that the guard reads measurements, never a plan or proposal.
   check-all         all of the above
 "
     );

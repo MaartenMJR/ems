@@ -21,6 +21,12 @@ portal-build:
     npm run --prefix web/portal lint
     npm run --prefix web/portal build
 
+# Check every served page with axe in light, dark and more contrast; open target/gallery/index.html.
+gallery:
+    cargo build -p hemsd -p bemsd -p cemsd
+    [ -d web/portal/node_modules ] || npm ci --prefix web/portal
+    uv run xtask/design_check.py target/debug target/gallery
+
 # Build both application images and exercise all four replacement ports.
 interfaces:
     python3 tools/conformance/images.py

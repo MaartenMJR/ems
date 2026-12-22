@@ -8,7 +8,15 @@ errors, which is the distinction a reader of a red run needs first.
 
 from __future__ import annotations
 
-__all__ = ["HemsError", "LimitRefused", "NoAnswer", "NotConnected", "PeerFailed", "PeerUnavailable"]
+__all__ = [
+    "HemsError",
+    "LimitRefused",
+    "LostLimit",
+    "NoAnswer",
+    "NotConnected",
+    "PeerFailed",
+    "PeerUnavailable",
+]
 
 
 class HemsError(AssertionError):
@@ -32,6 +40,18 @@ class LimitRefused(HemsError):
     def __init__(self, message: str, evidence: str = "", *, error: int = 0) -> None:
         super().__init__(message, evidence)
         self.error = error
+
+
+class LostLimit(HemsError):
+    """A limit set on the household was not taken within its response time.
+
+    The HEMS may have acknowledged it; the meter says no device followed.
+    ``limits`` holds each :class:`~emstest.Limit` that was lost.
+    """
+
+    def __init__(self, message: str, evidence: str = "", *, limits: tuple = ()) -> None:
+        super().__init__(message, evidence)
+        self.limits = limits
 
 
 class NoAnswer(HemsError):

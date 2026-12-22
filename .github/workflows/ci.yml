@@ -195,6 +195,9 @@ jobs:
       # § 42c: the day the community term has a caller. A rule module nobody
       # invokes is not a feature, and no property test catches one.
       - run: cargo run -p hemsd -- simulate --day winter --sharing
+      # The rented building: a § 14a instruction split across a heat pump and
+      # six OCPP wallboxes, journalled.
+      - run: cargo run -p bemsd -- building
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
@@ -223,6 +226,21 @@ jobs:
           cargo run --locked -p cemsd --features openadr -- openadr --cancel-before-dispatch --json > "$RUNNER_TEMP/withdrawn.json"
           jq -e '.simulated and .requested_mean_kw == 1100 and .projected_early_mean_kw == 1100 and .projected_delayed_mean_kw == 1116 and .reported_meter_kwh == 285 and .original_meter_mean_kw == 1140' "$RUNNER_TEMP/request.json"
           jq -e '.cancelled_before_dispatch and .requested_mean_kw == null and .projected_early_mean_kw == null and .projected_delayed_mean_kw == null and .reported_meter_kwh == null' "$RUNNER_TEMP/withdrawn.json"
+
+      - name: Check every served page with axe in light, dark and more contrast
+        run: |
+          npm ci --prefix web/portal
+          pipx run --spec uv==0.13.6 uv run --python 3.13 xtask/design_check.py target/debug "$RUNNER_TEMP/gallery"
+        env:
+          CHROME: /usr/bin/google-chrome
+
+      - name: Keep the gallery of what was checked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gallery
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: ignore
 
       - name: Verify building replay at the meter deadline
         run: pipx run --spec uv==0.13.6 uv run --python 3.13 xtask/building_replay.py target/debug/bemsd

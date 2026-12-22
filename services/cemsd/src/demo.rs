@@ -30,7 +30,7 @@ const fn evidence_slug(value: Evidence) -> &'static str {
 fn render(r: &Reading, q: &Select) -> String {
     let offset = r.at.offset().whole_hours();
     let mut html = format!(
-        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lastspitze · Schichtsimulation</title><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/shift.css"><main class="shift"><p class="cap">Simulierter Logistikstandort · 25. Oktober · {:02}:{:02} (UTC{offset:+})</p><h1 id="entscheidung" tabindex="-1">Batteriestart im Schichtvergleich</h1><p>Bisherige Jahresspitze: {} kW.</p>"#,
+        r#"<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lastspitze · Schichtsimulation</title><link rel="stylesheet" href="/stack.css"><link rel="stylesheet" href="/ems.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/shift.css"><main class="shift"><p class="cap">Simulierter Logistikstandort · 25. Oktober · {:02}:{:02} (UTC{offset:+})</p><h1 id="entscheidung" tabindex="-1">Batteriestart im Schichtvergleich</h1><p>Bisherige Jahresspitze: {} kW.</p>"#,
         r.at.hour(),
         r.at.minute(),
         r.prior_peak_kw

@@ -1,61 +1,62 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../src/stack.css";
 @import "uplot/dist/uPlot.min.css";
 @source "./history.ts";
 
 body {
-	@apply bg-stone-100 text-emerald-950 antialiased;
+	@apply bg-bg text-text antialiased;
 }
 main .desk-banner {
-	@apply grid gap-6 rounded-3xl bg-emerald-950 text-white px-5 py-6 sm:px-9 sm:py-8 mb-5;
+	@apply grid gap-6 rounded-panel bg-surface text-text px-5 py-6 sm:px-9 sm:py-8 mb-5;
 }
 .desk-banner .identity {
-	@apply border-emerald-800 text-emerald-100;
+	@apply border-separator text-text-2;
 }
 .desk-banner .identity b {
-	@apply tracking-tight text-lime-200;
+	@apply tracking-tight text-text;
 }
 .desk-banner .identity a {
-	@apply text-emerald-100;
+	@apply text-accent;
 }
 .desk-banner h1 {
 	@apply m-0 font-semibold tracking-tight;
 }
 .desk-banner #refresh {
-	@apply bg-lime-200 text-emerald-950 rounded-full border-0 px-5 font-semibold;
+	@apply bg-accent text-text-on-accent rounded-control border-0 px-5 font-semibold;
 }
 .desk-banner #summary {
-	@apply m-0 text-base text-emerald-100 tabular-nums;
+	@apply m-0 text-title3 text-text-2 tabular-nums;
 }
 #sites {
-	@apply overflow-hidden rounded-2xl;
+	@apply overflow-hidden rounded-panel;
 }
 #sites article {
 	@apply px-4 py-4 sm:px-6;
 }
 meter-history {
-	@apply block rounded-2xl bg-white border border-solid border-stone-200 px-2 py-4 sm:p-6 mt-4;
+	@apply block rounded-panel bg-surface border border-solid border-separator px-2 py-4 sm:p-6 mt-4;
 }
 .range-header {
 	@apply flex flex-wrap gap-3 px-2;
 }
 .range-header h3 {
-	@apply m-0 text-2xl font-semibold tracking-tight;
+	@apply m-0 text-title1 font-semibold tracking-tight;
 }
 .coverage {
-	@apply text-sm text-stone-600 my-1;
+	@apply text-callout text-text-2 my-1;
 }
 .legend {
-	@apply flex gap-4 text-xs font-semibold;
+	@apply flex gap-4 text-caption font-semibold;
 }
 .legend span:first-child {
-	@apply text-emerald-800;
+	@apply text-chart-1;
 }
 .legend span:last-child {
-	@apply text-amber-800;
+	@apply text-chart-3;
 }
 .history-hint {
-	@apply px-2 text-xs text-stone-600;
+	@apply px-2 text-caption text-text-2;
 }
 .history-chart {
 	@apply w-full my-4 min-w-0;
@@ -64,10 +65,10 @@ meter-history {
 	touch-action: pan-y;
 }
 .sample {
-	@apply flex flex-wrap justify-between items-center gap-3 bg-emerald-950 text-white rounded-xl px-4 py-3 tabular-nums;
+	@apply flex flex-wrap justify-between items-center gap-3 bg-fill text-text rounded-control px-4 py-3 tabular-nums;
 }
 .sample time {
-	@apply text-sm text-emerald-100;
+	@apply text-callout text-text-2;
 }
 .sample div {
 	@apply flex flex-wrap gap-x-4;
@@ -76,5 +77,5 @@ meter-history {
 	@apply flex flex-wrap gap-2 mt-3;
 }
 .history-actions button {
-	@apply min-h-11 bg-stone-50 border-stone-200 rounded-lg text-sm font-semibold;
+	@apply min-h-11 bg-surface border-separator rounded-control text-callout font-semibold;
 }

@@ -5,7 +5,26 @@ All notable changes to ems. The format follows
 [Semantic Versioning](https://semver.org/) — before 1.0, a minor version may
 break anything, and says so here.
 
-## [Unreleased]
+## [0.21.0] — 2026-12-22
+
+### Added
+
+- `bemsd building`: a Mietshaus day: a 9 kW heat pump, six tenants' 11 kW wallboxes over OCPP 1.6J and 30 kWp behind one 63 A connection. From 18:00 to 20:00 a § 14a instruction holds the connection at the EMS minimum (18.06 kW) and the guard shares it each minute by tenancy priority. Each station is admitted by its own per-run password; one that does not confirm its profile is counted at its nameplate. The journal lists every limit by device id with time, value, reason and confirmation; `--json` prints the day.
+- emstest fails a test whose limit no device took: `LostLimit`, `house.assert_limits_taken()`, `house.limit_import(kw, response=…, lasts=…)` and `box.watch(house)`, which records every limit the HEMS acknowledges. A `with` block and a fixture's household check it on exit, feed-in caps included. The response time defaults to 15 s (`et.RESPONSE_S`).
+- `cargo xtask check-guard-inputs`: the guard and its allocator name no plan, forecast, desire, proposal or advice. A test plans from a corrupted observation while the meters say otherwise, and every command still holds the feed-in cap and the § 14a limit.
+- The stack's look: every daemon serves `/stack.css`, `/ems.css` and `/icons.svg`, and its pages, the edge pages and the portal are built on the stack's tokens. `cargo xtask check-design` fails on a changed or unstamped copy, a remote load, a raw colour, a Tailwind palette colour, a raw duration or font size, or an inline accessible name. `just gallery` runs axe over every daemon page and the portal in light, dark and more contrast and writes a gallery, which CI keeps.
+- `CLA.md`, `CONTRIBUTING.md` and a pull request template: contributions are licensed under the Platform Contributor License Agreement.
+
+### Changed
+
+- `eebus` 0.19: the Steuerbox and hemsd's EEBUS box build their guard from `FailsafeValues`, and every limit names its direction. hemsd always holds a failsafe, configured or the site's own § 14a minimum, and refuses to start on a `failsafe_kw` that is negative or not a number, or `failsafe_hours` outside 2 to 24.
+- `abgaben` 0.3, `agentplane` 0.66, `cloudevents-kit` 0.3, `eeg` 0.6, `entsoe` 0.2, `flexibility` 0.10, `matter-kit` 0.5, `mbus-kit` 0.5, `metering` 0.40, `meterstore` 0.26, `ocpp-kit` 0.13. An M-Bus read the device leaves undetermined is a register error.
+- `abgaben` 0.3: from 1 January 2027 a household's Stromsteuer is 0.1 ct/kWh [§ 16 Abs. 2 StromStG], passed and not yet promulgated, so a plan across New Year prices 00:00 1.52 ct/kWh cheaper, gross. The household page says the figure is reserved while a price uses it, unless `[tariff.levies] stromsteuer` sets one. `levy_reserved` in the home document names its `levy` (`stromsteuer` or `paragraph_19_strom_nev`).
+- The portal's header and totals follow dark mode and more contrast.
+
+### Fixed
+
+- The first `just test` on a machine without the PostgreSQL image no longer loses the database tests to a race: a test process removed the shared container another had just created.
 
 ## [0.20.0] — 2026-12-15
 
@@ -596,7 +615,8 @@ hardware.
 - `rmcp` 3.11 (RUSTSEC-2026-0457, -0461) and `ctutils` 0.4.8 (RUSTSEC-2026-0385).
 - Every override and S2 instruction is logged with the credential that made it.
 
-[Unreleased]: https://github.com/hupe1980/ems/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/hupe1980/ems/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/hupe1980/ems/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/hupe1980/ems/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/hupe1980/ems/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/hupe1980/ems/compare/v0.17.0...v0.18.0

@@ -524,7 +524,7 @@ impl Arm {
 impl Receipt {
     /// A standalone keyboard-readable report of the same receipt returned as JSON.
     pub fn html(&self) -> String {
-        let mut html = String::from(include_str!("../../ui/thermal-header.html"));
+        let mut html = crate::ui::standalone(include_str!("../../ui/thermal-header.html"));
         let _ = write!(
             html,
             "<p>06:00–06:15 UTC · Room target 20–22 °C · Hot water target {} Wh at 06:15.</p>",

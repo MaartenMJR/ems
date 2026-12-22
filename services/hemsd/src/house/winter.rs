@@ -171,7 +171,7 @@ impl Comparison {
 
     /// An offline report with drill-down to each metered quarter.
     pub fn html(&self) -> String {
-        let mut html = String::from(include_str!("../../ui/thermal-header.html"));
+        let mut html = crate::ui::standalone(include_str!("../../ui/thermal-header.html"));
         let _ = write!(
             html,
             "<p><strong>{}</strong></p><p>15 January 2026 · Room target 20–22 °C and hot-water target {} Wh at 06:15 UTC. Electrical readings cover the full day.</p>",

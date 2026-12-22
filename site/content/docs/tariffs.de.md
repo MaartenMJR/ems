@@ -96,9 +96,9 @@ Die Übertragungsnetzbetreiber veröffentlichen jeden Oktober drei bundesweite U
 | KWKG-Umlage | 0,277 | 0,446 | 0,451 |
 | Aufschlag für besondere Netznutzung (§ 19 StromNEV), bis 1 GWh im Jahr | 1,558 | 1,559 | 2,027 |
 | Offshore-Netzumlage | 0,816 | 0,941 | 1,143 |
-| Stromsteuer | 2,05 | 2,05 | 2,05 |
+| Stromsteuer | 2,05 | 2,05 | 0,1 |
 
-Jede Viertelstunde wird mit den Zahlen ihres eigenen Jahres bepreist. Ein an Silvester erstellter Plan bepreist 23:45 und 00:00 nach zwei Tabellen: von 2026 auf 2027 liegen sie brutto 0,80 ct/kWh auseinander. Für ein noch nicht veröffentlichtes Jahr rechnet das Gateway mit dem zuletzt veröffentlichten Jahr und sagt das auf der Haushaltsseite; es erfindet nie eine Zahl. Ist eine Zahl unter Vorbehalt veröffentlicht, sagt die Haushaltsseite das, solange ein Preis sie verwendet. Keine Zahl von 2025 bis 2027 steht unter Vorbehalt.
+Jede Viertelstunde wird mit den Zahlen ihres eigenen Jahres bepreist. Ein an Silvester erstellter Plan bepreist 23:45 und 00:00 nach zwei Tabellen: 00:00 ist brutto 1,52 ct/kWh günstiger, weil die Stromsteuer 2027 auf das EU-Minimum von 0,1 ct/kWh sinkt [§ 16 Abs. 2 StromStG]. Für ein noch nicht veröffentlichtes Jahr rechnet das Gateway mit dem zuletzt veröffentlichten Jahr und sagt das auf der Haushaltsseite; es erfindet nie eine Zahl. Ist eine Zahl unter Vorbehalt veröffentlicht, sagt die Haushaltsseite das, solange ein Preis sie verwendet. Die Stromsteuer 2027 ist eine solche Zahl: Das Haushaltsbegleitgesetz 2027, das sie festlegt, ist beschlossen, aber noch nicht verkündet.
 
 Die Konzessionsabgabe legt die Gemeinde fest, gedeckelt nach ihrer Einwohnerzahl auf 1,32, 1,59, 1,99 oder 2,39 ct/kWh (§ 2 KAV); ems verwendet 1,59, wenn nichts konfiguriert ist. Für einen Kunden maßgeblich ist das Preisblatt des Lieferanten, und `[tariff.levies]` überschreibt jede der Zahlen:
 

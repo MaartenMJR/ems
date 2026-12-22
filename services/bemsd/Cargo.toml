@@ -1,6 +1,6 @@
 [package]
 name = "bemsd"
-description = "Building handover and shared connection capacity"
+description = "Building energy management: § 14a control of a multi-family building, shared connection capacity and handover"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ knx = { version = "0.1.1", default-features = false }
 bacnet-kit = { version = "0.1.0", default-features = false, features = ["std"] }
 ems-core = { workspace = true }
 ems-grid = { workspace = true }
+ems-realtime = { workspace = true }
 time = { workspace = true }
 rust_decimal = { workspace = true }
 base64 = { workspace = true }

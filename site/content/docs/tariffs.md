@@ -96,9 +96,9 @@ The transmission system operators publish three national levies each October for
 | KWKG-Umlage | 0,277 | 0,446 | 0,451 |
 | Aufschlag für besondere Netznutzung (§ 19 StromNEV), up to 1 GWh a year | 1,558 | 1,559 | 2,027 |
 | Offshore-Netzumlage | 0,816 | 0,941 | 1,143 |
-| Stromsteuer | 2.05 | 2.05 | 2.05 |
+| Stromsteuer | 2,05 | 2,05 | 0,1 |
 
-Each quarter hour is priced with the figures of its own year. A plan made on New Year's Eve prices 23:45 and 00:00 on two tables: 0.80 ct/kWh apart, gross, from 2026 to 2027. For a year not yet published, the gateway prices with the last published year and says so on the household page; it never invents a figure. Where a figure is published under reservation, the household page says so while a price uses it. No figure from 2025 to 2027 is under reservation.
+Each quarter hour is priced with the figures of its own year. A plan made on New Year's Eve prices 23:45 and 00:00 on two tables: 00:00 is 1.52 ct/kWh cheaper, gross, because the 2027 Stromsteuer falls to the EU minimum of 0.1 ct/kWh [§ 16 Abs. 2 StromStG]. For a year not yet published, the gateway prices with the last published year and says so on the household page; it never invents a figure. Where a figure is published under reservation, the household page says so while a price uses it. The 2027 Stromsteuer is one: the Haushaltsbegleitgesetz 2027 that sets it is passed and not yet promulgated.
 
 The Konzessionsabgabe is set by the municipality, capped by its population at 1.32, 1.59, 1.99 or 2.39 ct/kWh (§ 2 KAV); ems uses 1.59 where nothing is configured. The supplier's price sheet is the authority for one customer, and `[tariff.levies]` overrides any of the figures:
 

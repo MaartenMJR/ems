@@ -70,8 +70,9 @@ links = [
 [[extra.systems]]
 name = "Gebäude"
 tag = "BEMS"
-text = "Zwei Ladestationen mit dem Zähler des Gebäudeabgangs vergleichen, während ein Zonensensor ausfällt, oder verfolgen, wie gemeinsam genutzter Solarstrom auf Mieter verteilt wird."
+text = "Eine § 14a-Grenze zwischen Wärmepumpe und sechs Wallboxen der Mietparteien über OCPP teilen, Ladestationen mit dem Abgangszähler vergleichen oder verfolgen, wie gemeinsam genutzter Solarstrom auf Mieter verteilt wird."
 links = [
+  { label = "Ein Mietshaus steuern", path = "@/docs/simulation.md", anchor = "control-a-rented-building" },
   { label = "Eine Übergabe im Gebäude nachspielen", path = "@/docs/simulation.md", anchor = "replay-a-building-handover" },
   { label = "Die Mieteraufteilung ansehen", path = "@/docs/simulation.md", anchor = "compare-community-allocations" },
 ]
@@ -159,6 +160,10 @@ a = "Nein. Jedes Gateway addiert zum Bezugspreis einen kleinen festen Rang je Vi
 [[extra.faq]]
 q = "Arbeitet das Haushalts-Gateway auch offline?"
 a = "Wächter, Schiedsrichter und Planer laufen lokal. Die Flotte liefert Preise und Wetter. Bei einem Netzwerkausfall rechnet das Gateway mit den zuletzt gespeicherten Eingaben."
+
+[[extra.faq]]
+q = "Kann ems ein Mehrfamilienhaus unter § 14a steuern?"
+a = "Ja, in der Simulation. bemsd teilt eine § 14a-Grenze am Netzanschluss zwischen Wärmepumpe und den Wallboxen der Mietparteien, schickt jeder Wallbox ihre Grenze über OCPP und lässt die Priorität aus dem Mietvertrag entscheiden, wer wartet. Eine Wallbox, die ihre Grenze nicht bestätigt, zählt mit ihrer vollen Leistung, und ein Journal hält jede Grenze fest, die ein Gerät erhalten hat."
 
 [[extra.faq]]
 q = "Wie werden die Einsparungen eines Haushalts berechnet?"

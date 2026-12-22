@@ -1,6 +1,6 @@
 +++
 title = "Testen mit emstest"
-description = "emstest testet jeden Energiemanager aus pytest: ein simulierter SunSpec-Haushalt über Modbus TCP und eine Steuerbox nach § 14a EnWG mit EEBUS-LPC-Grenzen, mit § 9-Einspeisegrenzen in jedem Schritt geprüft."
+description = "emstest testet jeden Energiemanager aus pytest: simulierter SunSpec-Haushalt und EEBUS-Steuerbox nach § 14a; ein Test scheitert an überschrittener Einspeisegrenze oder verlorener Grenze."
 weight = 13
 
 [extra]
@@ -136,6 +136,21 @@ HemsError: grid export went past the 4.00 kW feed-in cap in 23 step(s), 1 run(s)
   readings: …
 ```
 
+## Eine verlorene Grenze ist ein Fehler {#a-lost-limit-is-a-failure}
+
+Ein HEMS, das eine Grenze bestätigt und dann jedes Gerät darüber laufen lässt, hat die Abregelung verloren, und ein Test, der nur die Bestätigung prüft, besteht trotzdem. `box.watch(house)` hält jede vom HEMS bestätigte Grenze am Haushalt fest; `house.limit_import(4.2)` hält eine von Hand fest. Ist die Reaktionszeit einer Grenze verstrichen (`response=`, standardmäßig 15 s, `et.RESPONSE_S`), ist jeder Messwert darüber ein `LostLimit`, ausgelöst dort, wo auch eine Überschreitung der Einspeisegrenze auffällt: beim Verlassen, beim Abbau oder sofort mit `house.assert_limits_taken()`. Eine Einspeisegrenze zählt ebenfalls. Eine Grenze, die vor Ablauf ihrer Reaktionszeit aufgehoben wird, wird nicht bewertet.
+
+```python
+def test_the_limit_is_taken(make_house, steuerbox):
+    house = make_house(load_kw=6)
+    steuerbox.watch(house).limit(4.2)    # bestätigt ist nicht befolgt
+    house.wait(60)
+```
+
+```text
+LostLimit: the § 14a limit of 4.2 kW (import) set at 10:00:05 was not taken within 15 s: 6.00 kW at 10:00:21
+```
+
 ## Die Steuerbox-API {#the-steuerbox-api}
 
 ```python
@@ -143,6 +158,7 @@ box = et.Steuerbox(trust="<HEMS SKI>")
 box.connect("192.0.2.10:4712")       # oder box.listen(port=4712); box.wait_ready()
 box.limit(4.2, duration=7200)        # Acknowledgement(active=True, kw=4.2, …)
 box.clear()                          # deaktiviert die Grenze
+box.watch(house)                     # bestätigte Grenzen am Haushalt bewerten
 box.failsafe(4.2, duration=7200)     # Failsafe-Werte (2–24 h)
 box.silence()                        # Heartbeats hören auf, die Verbindung bricht ab
 box.silence(close=False)             # die Verbindung bleibt offen, und stumm
